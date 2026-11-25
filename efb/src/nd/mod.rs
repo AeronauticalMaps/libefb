@@ -73,27 +73,32 @@ pub enum SourceFormat {
 
 type TerminalWaypoints = HashMap<String, Vec<Arc<Waypoint>>>;
 
-/// Results from a spatial query at a given point.
-///
-/// Contains airspaces that contain the point and navaids (airports and
-/// waypoints) within the specified search radius.
-#[derive(Clone, Debug, Default)]
-pub struct Nearby {
-    /// Airspaces that contain the query point.
-    pub airspaces: Vec<Arc<Airspace>>,
-    /// Navaids within the search radius.
-    pub navaids: Vec<NavAid>,
+/// An airspace or navaid of the navigation data.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum NavigationItem<'a> {
+    Airspace(&'a Airspace),
+    NavAid(&'a NavAid),
 }
 
-impl Nearby {
-    /// Returns true if no results were found.
-    pub fn is_empty(&self) -> bool {
-        self.airspaces.is_empty() && self.navaids.is_empty()
-    }
+/// The results of a spatial query, yielded lazily from the spatial index.
+#[derive(Clone, Debug)]
+struct NavigationItems<A, N> {
+    airspaces: A,
+    navaids: N,
+}
 
-    /// Returns the total number of results.
-    pub fn len(&self) -> usize {
-        self.airspaces.len() + self.navaids.len()
+impl<'a, A, N> Iterator for NavigationItems<A, N>
+where
+    A: Iterator<Item = &'a Airspace>,
+    N: Iterator<Item = &'a NavAid>,
+{
+    type Item = NavigationItem<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.airspaces
+            .next()
+            .map(NavigationItem::Airspace)
+            .or_else(|| self.navaids.next().map(NavigationItem::NavAid))
     }
 }
 
@@ -158,7 +163,7 @@ impl NavigationData {
         self.partition_id
     }
 
-    /// Returns all airspaces containing the point and navaids within the radius.
+    /// Returns all navigation items within the radius around the point.
     ///
     /// Performs a spatial query that:
     /// - Finds airspaces whose polygons contain the point (2D containment)
@@ -169,50 +174,49 @@ impl NavigationData {
     /// # Examples
     ///
     /// ```
-    /// # use efb::nd::NavigationData;
+    /// # use efb::nd::{Fix, NavigationData, NavigationItem};
     /// # use efb::measurements::Length;
     /// # use geo::Point;
     /// # fn nearby(nd: &NavigationData) {
     /// let position = Point::new(9.99, 53.63); // (lon, lat)
-    /// let nearby = nd.at(&position, Length::nm(10.0));
     ///
-    /// println!("Airspaces: {}", nearby.airspaces.len());
-    /// println!("Navaids: {}", nearby.navaids.len());
+    /// for item in nd.at(&position, Length::nm(10.0)) {
+    ///     match item {
+    ///         NavigationItem::Airspace(airspace) => println!("Airspace: {}", airspace.name),
+    ///         NavigationItem::NavAid(navaid) => println!("Navaid: {}", navaid.ident()),
+    ///     }
+    /// }
     /// # }
     /// ```
-    pub fn at(&self, point: &Point<f64>, radius: Length) -> Nearby {
-        // Find airspaces containing the point
-        let airspaces: Vec<_> = self
+    pub fn at(
+        &self,
+        point: &Point<f64>,
+        radius: Length,
+    ) -> impl Iterator<Item = NavigationItem<'_>> + '_ {
+        let point = *point;
+        let airspaces = self
             .airspace_index
             .at(point.x(), point.y())
-            .filter(|airspace| airspace.polygon.contains(point))
-            .cloned()
-            .collect();
+            .filter(move |airspace| airspace.polygon.contains(&point))
+            .map(Arc::as_ref);
+        let navaids = self.navaid_index.within_radius(&point, radius);
 
-        // Find navaids within radius
-        let navaids: Vec<_> = self
-            .navaid_index
-            .within_radius(point, radius)
-            .cloned()
-            .collect();
-
-        Nearby { airspaces, navaids }
+        NavigationItems { airspaces, navaids }
     }
 
-    /// Returns all airspaces and navaids within the bounding box.
+    /// Returns all navigation items within the bounding box.
     ///
     /// This includes airspaces which are also just intersecting the bounding box
     /// and are only partially within it.
-    pub fn within(&self, bounds: &Rect<f64>) -> Nearby {
+    pub fn within(&self, bounds: &Rect<f64>) -> impl Iterator<Item = NavigationItem<'_>> + '_ {
         let envelope = AABB::from_corners(bounds.min().into(), bounds.max().into());
-        let airspaces: Vec<_> = self.airspaces_within(&envelope);
-        let navaids: Vec<_> = self
-            .navaid_index
+        let airspaces = self
+            .airspace_index
             .within_envelope(&envelope)
-            .cloned()
-            .collect();
+            .map(Arc::as_ref);
+        let navaids = self.navaid_index.within_envelope(&envelope);
 
-        Nearby { airspaces, navaids }
+        NavigationItems { airspaces, navaids }
     }
 
     /// Returns airspaces whose bounding boxes intersect the given envelope.
@@ -542,11 +546,17 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
         let outside = coord!(53.04892, 8.90907);
 
         let nd = navigation_data();
-        let nearby_inside = nd.at(&inside, Length::nm(1.0));
-        let nearby_outside = nd.at(&outside, Length::nm(1.0));
+        let airspaces_at = |point| -> Vec<_> {
+            nd.at(&point, Length::nm(1.0))
+                .filter(|item| matches!(item, NavigationItem::Airspace(_)))
+                .collect()
+        };
 
-        assert_eq!(nearby_inside.airspaces, vec![Arc::clone(&nd.airspaces[0])]);
-        assert!(nearby_outside.airspaces.is_empty());
+        assert_eq!(
+            airspaces_at(inside),
+            vec![NavigationItem::Airspace(&nd.airspaces[0])]
+        );
+        assert!(airspaces_at(outside).is_empty());
     }
 
     #[test]
@@ -593,13 +603,17 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
         let nd = builder.build();
         let center = Point::new(9.97, 53.62); // (lon, lat)
 
+        let navaid_count = |radius| {
+            nd.at(&center, radius)
+                .filter(|item| matches!(item, NavigationItem::NavAid(_)))
+                .count()
+        };
+
         // Small radius - should find airport and nearby waypoint
-        let nearby = nd.at(&center, Length::nm(5.0));
-        assert_eq!(nearby.navaids.len(), 2);
+        assert_eq!(navaid_count(Length::nm(5.0)), 2);
 
         // Large radius - should find everything
-        let nearby = nd.at(&center, Length::nm(100.0));
-        assert_eq!(nearby.navaids.len(), 3);
+        assert_eq!(navaid_count(Length::nm(100.0)), 3);
     }
 
     #[test]

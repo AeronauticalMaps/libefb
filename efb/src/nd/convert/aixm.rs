@@ -725,8 +725,6 @@ fn vrp_ident(name: &str, airport: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use geo::Contains;
 
     use super::*;
@@ -1408,8 +1406,13 @@ mod tests {
             .expect("AIXM should be readable")
     }
 
-    fn airspaces_at(nd: &NavigationData, point: geo::Point<f64>) -> Vec<Arc<Airspace>> {
-        nd.at(&point, Length::nm(0.0)).airspaces
+    fn airspaces_at(nd: &NavigationData, point: geo::Point<f64>) -> Vec<&Airspace> {
+        nd.at(&point, Length::nm(0.0))
+            .filter_map(|item| match item {
+                crate::nd::NavigationItem::Airspace(airspace) => Some(airspace),
+                crate::nd::NavigationItem::NavAid(_) => None,
+            })
+            .collect()
     }
 
     #[test]
