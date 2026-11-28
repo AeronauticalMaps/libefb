@@ -447,6 +447,13 @@ fn airspace(asp: &aixm::Airspace) -> Result<Option<Airspace>, Error> {
         return Ok(None);
     };
 
+    // TODO: Resolve an airspace composed of parts without an airspace type
+    // of their own, such as a control area made of sectors, which are
+    // made of parts in turn, where only the parts carry an outline and
+    // vertical limits. Each part would load as an airspace
+    // with the name and type of the composed one. A composed airspace
+    // whose parts have a type of their own, such as CLASS or CTR_P, stays
+    // skipped, since its parts load by themselves.
     let volume = match asp.geometry_component.as_slice() {
         [component] => component.the_airspace_volume.as_ref(),
         [] => None,
@@ -495,7 +502,9 @@ fn airspace_type(asp: &aixm::Airspace) -> Option<AirspaceType> {
         // an airspace of a class only, e.g. a class E area, is taken as a
         // control area, as in OpenAir
         (CodeAirspaceType::CTA | CodeAirspaceType::CLASS, _) => Some(AirspaceType::CTA),
-        (CodeAirspaceType::CTR, _) => Some(AirspaceType::CTR),
+        // a CTR may be the union of its parts, and only the parts carry a
+        // geometry
+        (CodeAirspaceType::CTR | CodeAirspaceType::CTR_P, _) => Some(AirspaceType::CTR),
         (CodeAirspaceType::TMA, _) => Some(AirspaceType::TMA),
         (CodeAirspaceType::R, _) => Some(AirspaceType::Restricted),
         (CodeAirspaceType::D, _) => Some(AirspaceType::Danger),
@@ -506,8 +515,7 @@ fn airspace_type(asp: &aixm::Airspace) -> Option<AirspaceType> {
                 .iter()
                 .find_map(|activation| activity(activation.activity.as_ref()?)),
         }),
-        // the DFS publishes TMZ and RMZ as regulated airspaces with a local
-        // type
+        // a TMZ or RMZ is a regulated airspace with a local type
         (CodeAirspaceType::RAS, Some("TMZ")) => Some(AirspaceType::TMZ),
         (CodeAirspaceType::RAS, Some("RMZ")) => Some(AirspaceType::RMZ),
         _ => None,
@@ -1394,6 +1402,70 @@ mod tests {
             </aixm:Airspace>
         </message:hasMember>"#;
 
+    const CTR_P_EDDH2: &str = r#"
+        <message:hasMember>
+            <aixm:Airspace gml:id="id.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                <gml:identifier codeSpace="urn:uuid:">142eb52a-b7e6-4b44-87be-95275e706e5e</gml:identifier>
+                <aixm:timeSlice>
+                    <aixm:AirspaceTimeSlice gml:id="id.ts.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                        <gml:validTime>
+                            <gml:TimePeriod gml:id="id.ts.vt.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                                <gml:beginPosition>2026-10-29T00:00:00Z</gml:beginPosition>
+                                <gml:endPosition indeterminatePosition="before">2026-11-26T00:00:00Z</gml:endPosition>
+                            </gml:TimePeriod>
+                        </gml:validTime>
+                        <aixm:interpretation>BASELINE</aixm:interpretation>
+                        <aixm:type>CTR_P</aixm:type>
+                        <aixm:designator>EDDH2</aixm:designator>
+                        <aixm:localType xsi:nil="true" nilReason="unknown"/>
+                        <aixm:name>HAMBURG SECTOR FINKENWERDER</aixm:name>
+                        <aixm:class>
+                            <aixm:AirspaceLayerClass gml:id="id.ts.alc.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                                <aixm:classification>D</aixm:classification>
+                            </aixm:AirspaceLayerClass>
+                        </aixm:class>
+                        <aixm:geometryComponent>
+                            <aixm:AirspaceGeometryComponent gml:id="id.asegeomcomp.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                                <aixm:theAirspaceVolume>
+                                    <aixm:AirspaceVolume gml:id="id.asevol.142eb52a-b7e6-4b44-87be-95275e706e5e">
+                                        <aixm:upperLimit uom="FT">2500</aixm:upperLimit>
+                                        <aixm:upperLimitReference>MSL</aixm:upperLimitReference>
+                                        <aixm:lowerLimit uom="FT">0</aixm:lowerLimit>
+                                        <aixm:lowerLimitReference>SFC</aixm:lowerLimitReference>
+                                        <aixm:horizontalProjection>
+                                            <aixm:Surface gml:id="ID_SURF_5928" srsName="urn:ogc:def:crs:EPSG::4326">
+                                                <gml:patches>
+                                                    <gml:PolygonPatch>
+                                                        <gml:exterior>
+                                                            <gml:Ring>
+                                                                <gml:curveMember>
+                                                                    <gml:Curve gml:id="ID_CURV_5928-29957">
+                                                                        <gml:segments>
+                                                                            <gml:GeodesicString>
+                                                                                <gml:pos>53.486111111000 9.582777778000</gml:pos>
+                                                                                <gml:pos>53.549722222000 9.707500000000</gml:pos>
+                                                                                <gml:pos>53.463055556000 9.820555556000</gml:pos>
+                                                                                <gml:pos>53.402222222000 9.692500000000</gml:pos>
+                                                                                <gml:pos>53.486111111000 9.582777778000</gml:pos>
+                                                                            </gml:GeodesicString>
+                                                                        </gml:segments>
+                                                                    </gml:Curve>
+                                                                </gml:curveMember>
+                                                            </gml:Ring>
+                                                        </gml:exterior>
+                                                    </gml:PolygonPatch>
+                                                </gml:patches>
+                                            </aixm:Surface>
+                                        </aixm:horizontalProjection>
+                                    </aixm:AirspaceVolume>
+                                </aixm:theAirspaceVolume>
+                            </aixm:AirspaceGeometryComponent>
+                        </aixm:geometryComponent>
+                    </aixm:AirspaceTimeSlice>
+                </aixm:timeSlice>
+            </aixm:Airspace>
+        </message:hasMember>"#;
+
     /// The airport of Cologne/Bonn (lon, lat), inside the EDDK CTR.
     const EDDK_ARP: geo::Point<f64> = geo::Point(geo::Coord {
         x: 7.142778,
@@ -1433,6 +1505,20 @@ mod tests {
         assert_eq!(eddk.floor, VerticalDistance::Gnd);
         assert_eq!(eddk.ceiling, VerticalDistance::Msl(2500));
         assert!(nd.errors().is_empty());
+    }
+
+    #[test]
+    fn loads_ctr_part_as_ctr() {
+        let nd = airspace_data(&[CTR_P_EDDH2]);
+
+        // a point in the middle of the Finkenwerder sector
+        let eddh2 = airspaces_at(&nd, geo::Point::new(9.70, 53.475));
+        assert_eq!(eddh2.len(), 1);
+        assert_eq!(eddh2[0].name, "HAMBURG SECTOR FINKENWERDER");
+        assert_eq!(eddh2[0].airspace_type, AirspaceType::CTR);
+        assert_eq!(eddh2[0].classification, Some(AirspaceClassification::D));
+        assert_eq!(eddh2[0].floor, VerticalDistance::Gnd);
+        assert_eq!(eddh2[0].ceiling, VerticalDistance::Msl(2500));
     }
 
     #[test]
