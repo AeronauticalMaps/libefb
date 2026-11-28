@@ -22,7 +22,7 @@ use geo::{Coord, Destination, Geodesic, Point};
 use crate::measurements::{Angle, Length};
 
 /// Number of points to interpolate per 90 degrees of arc.
-const ARC_POINTS_PER_QUADRANT: usize = 6;
+const ARC_POINTS_PER_QUADRANT: usize = 24;
 
 /// Interpolates the arc around `center` with `radius` from the bearing
 /// `start` to the bearing `end`. The points exclude the start and include
