@@ -16,39 +16,43 @@
 //! Terrain elevation of the whole earth, derived from the Copernicus DEM.
 //!
 //! [`Terrain`] reads a compact terrain file and returns the elevation at
-//! any point with two array accesses, fast enough to sample many rays
+//! any point with a few array accesses, fast enough to sample many rays
 //! for best glide. `tools/terrain-convert` makes the terrain file.
 //!
 //! # File Format
 //!
-//! All integers are little-endian. The file holds three sections:
+//! All integers are little-endian. The file holds four sections:
 //!
-//! | Section | Size                | Content                               |
-//! |---------|---------------------|---------------------------------------|
-//! | Header  | variable            | magic `EFBT`, version, attribution    |
-//! | Index   | 180 × 360 × 8 bytes | one entry per 1° × 1° block           |
-//! | Cells   | variable            | the cells of all blocks               |
+//! | Section    | Size                   | Content                            |
+//! |------------|------------------------|------------------------------------|
+//! | Header     | variable               | magic `EFBT`, version, attribution |
+//! | Index      | 180 × 360 × 6 bytes    | one entry per 1° × 1° block        |
+//! | Sub-blocks | per land block 1 024 B | 16 × 16 entries of 4 bytes         |
+//! | Cells      | variable               | the cells of all sub-blocks        |
 //!
 //! The version and the attribution are UTF-8, each prefixed by its
-//! length as `u16`. The version is a SemVer such as `1.0.0+2023.1`:
+//! length as `u16`. The version is a SemVer such as `2.0.0+2023.1`:
 //! its major is the layout of the file, its minor a feature of the
 //! converter, its patch a fix of the data, and its build metadata the
 //! release of the source data.
 //!
-//! The index runs from south to north, and within a row from west to
-//! east. Each entry holds:
+//! The index and the sub-blocks within a block run from south to north,
+//! and within a row from west to east. An index entry holds the number
+//! of the block's sub-block table as `u16`, `0xFFFF` for a block in the
+//! sea, and the offset of its first cell as `u32`. A sub-block entry
+//! holds a `u16` and the offset of its cells from the block's first
+//! cell in steps of 2 bytes as `u16`. The `u16` packs:
 //!
-//! | Bytes | Type  | Field                                            |
-//! |-------|-------|--------------------------------------------------|
-//! | 0..4  | `u32` | offset of the block's first cell in the cells    |
-//! | 4..6  | `i16` | base elevation in meters                         |
-//! | 6     | `u8`  | shift                                            |
-//! | 7     | `u8`  | level: the block has 2^level × 2^level cells     |
+//! | Bits   | Field                                                   |
+//! |--------|---------------------------------------------------------|
+//! | 0..10  | base elevation in steps of 16 m above -512 m            |
+//! | 10..12 | level - 1: the sub-block has 2^level × 2^level cells    |
+//! | 12..16 | bit depth of a cell; 0 for a sub-block at its base      |
 //!
-//! A block of level 0 stores no cells; the whole block lies at its base
-//! elevation, as over the ocean. Otherwise its cells run from south to
-//! north, and within a row from west to east, one byte each. A cell's
-//! elevation is `base + (cell << shift)` meters.
+//! The cells of a sub-block run from south to north, and within a row
+//! from west to east, each a value of its bit depth, most significant
+//! bit first, padded to 2 bytes. A cell's elevation is `-512 + (base +
+//! value) × 16` meters.
 //!
 //! Each cell holds the highest elevation within it, rounded up, so the
 //! terrain is never lower than the real ground.
@@ -62,19 +66,25 @@ use crate::measurements::Length;
 pub const MAGIC: [u8; 4] = *b"EFBT";
 
 /// The major version of the file layout this crate reads.
-pub const MAJOR_VERSION: u32 = 1;
+pub const MAJOR_VERSION: u32 = 2;
 
-const INDEX_ENTRY_LEN: usize = 8;
 const LAT_BLOCKS: usize = 180;
 const LON_BLOCKS: usize = 360;
+const INDEX_ENTRY_LEN: usize = 6;
 const INDEX_LEN: usize = LAT_BLOCKS * LON_BLOCKS * INDEX_ENTRY_LEN;
+const SUB_BLOCKS_PER_SIDE: usize = 16;
+const SUB_BLOCK_ENTRY_LEN: usize = 4;
+const SUB_BLOCK_TABLE_LEN: usize = SUB_BLOCKS_PER_SIDE * SUB_BLOCKS_PER_SIDE * SUB_BLOCK_ENTRY_LEN;
+const SEA: u16 = 0xFFFF;
 
-// 2^12 cells per degree are about 27 m, finer than the 30 m of the
-// Copernicus DEM GLO-30.
-const MAX_LEVEL: u8 = 12;
+// Elevations in meters: a datum below the Dead Sea and the step of the
+// base and the cells.
+const DATUM: i32 = -512;
+const STEP: i32 = 16;
 
-// 255 << 7 spans 32 640 m, more than any block on earth.
-const MAX_SHIFT: u8 = 7;
+// 2^10 steps span 16 384 m, more than any sub-block on earth. A value
+// of up to 10 bits never spans more than 2 bytes.
+const MAX_BIT_DEPTH: u8 = 10;
 
 /// The terrain elevation of the whole earth.
 ///
@@ -86,35 +96,39 @@ pub struct Terrain<'a> {
     version: &'a str,
     attribution: &'a str,
     index: &'a [u8],
+    sub_blocks: &'a [u8],
     cells: &'a [u8],
 }
 
 impl<'a> Terrain<'a> {
     /// Reads the terrain from the bytes of a terrain file.
     ///
-    /// The header and every index entry are checked once, so that a
-    /// lookup can trust them.
+    /// The header and every index and sub-block entry are checked once,
+    /// so that a lookup can trust them.
     ///
     /// # Errors
     ///
     /// Returns [`Error::InvalidTerrain`] if the bytes are no terrain
-    /// file of [`MAJOR_VERSION`], or if a block reaches past the cells.
+    /// file of [`MAJOR_VERSION`], or if a sub-block reaches past the
+    /// cells.
     ///
     /// # Examples
     ///
     /// ```
     /// use efb::terrain::{Terrain, MAGIC};
     ///
-    /// // A terrain file whose blocks all lie at sea level.
     /// let mut bytes = MAGIC.to_vec();
-    /// for text in ["1.0.0+20261211", "© DLR e.V. 2010-2014"] {
+    /// for text in ["2.0.0+2023.1", "© DLR e.V. 2010-2014"] {
     ///     bytes.extend_from_slice(&(text.len() as u16).to_le_bytes());
     ///     bytes.extend_from_slice(text.as_bytes());
     /// }
-    /// bytes.resize(bytes.len() + 180 * 360 * 8, 0);
+    /// // Every block lies in the sea.
+    /// for _ in 0..180 * 360 {
+    ///     bytes.extend_from_slice(&[0xFF, 0xFF, 0, 0, 0, 0]);
+    /// }
     ///
     /// let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
-    /// assert_eq!(terrain.version(), "1.0.0+20261211");
+    /// assert_eq!(terrain.version(), "2.0.0+2023.1");
     /// assert_eq!(terrain.attribution(), "© DLR e.V. 2010-2014");
     /// ```
     pub fn try_from_bytes(bytes: &'a [u8]) -> Result<Self> {
@@ -124,24 +138,40 @@ impl<'a> Terrain<'a> {
         let (version, rest) = split_text(rest)?;
         let (attribution, rest) = split_text(rest)?;
 
-        let major = version.split('.').next().and_then(|major| major.parse().ok());
+        let major = version
+            .split('.')
+            .next()
+            .and_then(|major| major.parse().ok());
         if major != Some(MAJOR_VERSION) {
             return Err(invalid("file version is unsupported"));
         }
 
-        let (index, cells) = rest
+        let (index, rest) = rest
             .split_at_checked(INDEX_LEN)
             .ok_or_else(|| invalid("file is shorter than its index"))?;
+        let blocks = || (0..LAT_BLOCKS * LON_BLOCKS).map(|i| Block::read(index, i));
 
-        for i in 0..LAT_BLOCKS * LON_BLOCKS {
-            let block = Block::read(index, i);
+        let tables = blocks()
+            .filter_map(|block| block.table)
+            .max()
+            .map_or(0, |t| t + 1);
+        let (sub_blocks, cells) = rest
+            .split_at_checked(tables * SUB_BLOCK_TABLE_LEN)
+            .ok_or_else(|| invalid("file is shorter than its sub-blocks"))?;
 
-            if block.level > MAX_LEVEL || block.shift > MAX_SHIFT {
-                return Err(invalid("block has an unsupported level or shift"));
-            }
+        for block in blocks() {
+            let Some(table) = block.table else { continue };
 
-            if block.offset + block.cells_len() > cells.len() {
-                return Err(invalid("block reaches past the cells"));
+            for i in 0..SUB_BLOCKS_PER_SIDE * SUB_BLOCKS_PER_SIDE {
+                let sub_block = SubBlock::read(sub_blocks, table, i, block.offset);
+
+                if sub_block.bit_depth > MAX_BIT_DEPTH {
+                    return Err(invalid("sub-block has an unsupported bit depth"));
+                }
+
+                if sub_block.offset + sub_block.cells_len() > cells.len() {
+                    return Err(invalid("sub-block reaches past the cells"));
+                }
             }
         }
 
@@ -149,11 +179,12 @@ impl<'a> Terrain<'a> {
             version,
             attribution,
             index,
+            sub_blocks,
             cells,
         })
     }
 
-    /// The version of the terrain file, such as `1.0.0+20261211`.
+    /// The version of the terrain file, such as `2.0.0+2023.1`.
     pub fn version(&self) -> &'a str {
         self.version
     }
@@ -177,8 +208,10 @@ impl<'a> Terrain<'a> {
     /// use geo::point;
     ///
     /// # let mut bytes = MAGIC.to_vec();
-    /// # bytes.extend_from_slice(&[1, 0, b'1', 0, 0]);
-    /// # bytes.resize(bytes.len() + 180 * 360 * 8, 0);
+    /// # bytes.extend_from_slice(&[1, 0, b'2', 0, 0]);
+    /// # for _ in 0..180 * 360 {
+    /// #     bytes.extend_from_slice(&[0xFF, 0xFF, 0, 0, 0, 0]);
+    /// # }
     /// let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
     ///
     /// // Hamburg (EDDH) in a terrain that lies at sea level.
@@ -192,59 +225,103 @@ impl<'a> Terrain<'a> {
             return None;
         }
 
-        // The north pole and the antimeridian at +180° belong to the
-        // last block of their row or column.
-        let block_row = ((lat + 90.0) as usize).min(LAT_BLOCKS - 1);
-        let block_col = ((lon + 180.0) as usize).min(LON_BLOCKS - 1);
+        let (block_row, lat) = locate((lat + 90.0) / 180.0, LAT_BLOCKS);
+        let (block_col, lon) = locate((lon + 180.0) / 360.0, LON_BLOCKS);
         let block = Block::read(self.index, block_row * LON_BLOCKS + block_col);
 
-        let cell = if block.level == 0 {
-            0
-        } else {
-            let cells_per_side = 1usize << block.level;
-            let row = cell_within_block(lat + 90.0 - block_row as f64, cells_per_side);
-            let col = cell_within_block(lon + 180.0 - block_col as f64, cells_per_side);
-            self.cells[block.offset + row * cells_per_side + col]
+        let Some(table) = block.table else {
+            return Some(Length::m(0.0));
         };
 
-        let elevation = i32::from(block.base) + (i32::from(cell) << block.shift);
+        let (sub_row, lat) = locate(lat, SUB_BLOCKS_PER_SIDE);
+        let (sub_col, lon) = locate(lon, SUB_BLOCKS_PER_SIDE);
+        let sub_block = SubBlock::read(
+            self.sub_blocks,
+            table,
+            sub_row * SUB_BLOCKS_PER_SIDE + sub_col,
+            block.offset,
+        );
+
+        let value = if sub_block.bit_depth == 0 {
+            0
+        } else {
+            let cells_per_side = sub_block.cells_per_side();
+            let (row, _) = locate(lat, cells_per_side);
+            let (col, _) = locate(lon, cells_per_side);
+            self.read_value(&sub_block, row * cells_per_side + col)
+        };
+
+        let elevation = DATUM + (i32::from(sub_block.base) + value) * STEP;
         Some(Length::m(elevation as f32))
+    }
+
+    /// Reads the value of a cell from the sub-block's bit stream.
+    fn read_value(&self, sub_block: &SubBlock, cell: usize) -> i32 {
+        let bit = cell * usize::from(sub_block.bit_depth);
+        let byte = |i: usize| self.cells.get(sub_block.offset + bit / 8 + i).copied();
+
+        let window = u16::from_be_bytes([byte(0).unwrap_or(0), byte(1).unwrap_or(0)]);
+        let value = window << (bit % 8) >> (16 - sub_block.bit_depth);
+        i32::from(value)
     }
 }
 
 /// An entry of the index, describing one 1° × 1° block.
 struct Block {
+    table: Option<usize>,
     offset: usize,
-    base: i16,
-    shift: u8,
-    level: u8,
 }
 
 impl Block {
     fn read(index: &[u8], i: usize) -> Self {
         let entry = &index[i * INDEX_ENTRY_LEN..][..INDEX_ENTRY_LEN];
+        let table = u16::from_le_bytes([entry[0], entry[1]]);
 
         Self {
-            offset: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]) as usize,
-            base: i16::from_le_bytes([entry[4], entry[5]]),
-            shift: entry[6],
-            level: entry[7],
-        }
-    }
-
-    fn cells_len(&self) -> usize {
-        if self.level == 0 {
-            0
-        } else {
-            1usize << (2 * self.level)
+            table: (table != SEA).then_some(usize::from(table)),
+            offset: u32::from_le_bytes([entry[2], entry[3], entry[4], entry[5]]) as usize,
         }
     }
 }
 
-/// The cell at a fraction from 0 to 1 within the block; the edge at 1
-/// belongs to the last cell.
-fn cell_within_block(fraction: f64, cells_per_side: usize) -> usize {
-    ((fraction * cells_per_side as f64) as usize).min(cells_per_side - 1)
+/// An entry of a sub-block table, describing 1/16° × 1/16° of a block.
+struct SubBlock {
+    base: u16,
+    level: u8,
+    bit_depth: u8,
+    offset: usize,
+}
+
+impl SubBlock {
+    fn read(sub_blocks: &[u8], table: usize, i: usize, block_offset: usize) -> Self {
+        let at = table * SUB_BLOCK_TABLE_LEN + i * SUB_BLOCK_ENTRY_LEN;
+        let entry = &sub_blocks[at..][..SUB_BLOCK_ENTRY_LEN];
+        let packed = u16::from_le_bytes([entry[0], entry[1]]);
+        let offset = u16::from_le_bytes([entry[2], entry[3]]);
+
+        Self {
+            base: packed & 0x3FF,
+            level: (packed >> 10 & 0b11) as u8 + 1,
+            bit_depth: (packed >> 12) as u8,
+            offset: block_offset + 2 * usize::from(offset),
+        }
+    }
+
+    fn cells_per_side(&self) -> usize {
+        1 << self.level
+    }
+
+    fn cells_len(&self) -> usize {
+        (self.cells_per_side().pow(2) * usize::from(self.bit_depth)).div_ceil(8)
+    }
+}
+
+/// The part of `parts` a fraction from 0 to 1 falls into, and the
+/// fraction within that part; the edge at 1 belongs to the last part.
+fn locate(fraction: f64, parts: usize) -> (usize, f64) {
+    let scaled = fraction * parts as f64;
+    let part = (scaled as usize).min(parts - 1);
+    (part, scaled - part as f64)
 }
 
 /// Splits a text, prefixed by its length as `u16`, off the bytes.
@@ -269,30 +346,44 @@ mod tests {
     use super::*;
     use geo::point;
 
+    const HEADER: &[u8] = b"EFBT\x0c\x002.0.0+2023.1\x0a\x00Copernicus";
+
+    // The base of a sub-block at 0 m: (0 - DATUM) / STEP.
+    const SEA_LEVEL: u16 = 32;
+
     // The block from 47°N to 48°N and 10°E to 11°E, in the Alps.
     const ALPS_BLOCK: usize = (47 + 90) * LON_BLOCKS + (10 + 180);
 
-    const HEADER: &[u8] = b"EFBT\x0e\x001.0.0+20261211\x0a\x00Copernicus";
+    fn sub_block(base: u16, level: u16, bit_depth: u16, offset: u16) -> [u8; 4] {
+        let packed = base | (level - 1) << 10 | bit_depth << 12;
+        let [a, b] = packed.to_le_bytes();
+        let [c, d] = offset.to_le_bytes();
+        [a, b, c, d]
+    }
 
-    fn terrain_file(block: usize, entry: [u8; INDEX_ENTRY_LEN], cells: &[u8]) -> Vec<u8> {
+    // A terrain file with one land block, whose sub-blocks lie at sea
+    // level but those given.
+    fn terrain_file(block: usize, sub_blocks: &[(usize, [u8; 4])], cells: &[u8]) -> Vec<u8> {
         let mut bytes = HEADER.to_vec();
-        bytes.resize(HEADER.len() + INDEX_LEN, 0);
+        for i in 0..LAT_BLOCKS * LON_BLOCKS {
+            let table = if i == block { 0 } else { SEA };
+            bytes.extend_from_slice(&table.to_le_bytes());
+            bytes.extend_from_slice(&0u32.to_le_bytes());
+        }
 
-        let at = HEADER.len() + block * INDEX_ENTRY_LEN;
-        bytes[at..at + INDEX_ENTRY_LEN].copy_from_slice(&entry);
+        let mut table = [sub_block(SEA_LEVEL, 1, 0, 0); 256];
+        for &(i, entry) in sub_blocks {
+            table[i] = entry;
+        }
+        bytes.extend(table.iter().flatten());
         bytes.extend_from_slice(cells);
         bytes
     }
 
-    // A 2 × 2 block with a base of 500 m and 16 m steps.
+    // The south-west sub-block of the Alps block with 2 × 2 cells of
+    // 4 bits on a base of 496 m: 1, 2, 3 and 15 steps.
     fn alps_terrain_file() -> Vec<u8> {
-        let mut entry = [0; INDEX_ENTRY_LEN];
-        entry[4..6].copy_from_slice(&500i16.to_le_bytes());
-        entry[6] = 4;
-        entry[7] = 1;
-
-        // South-west, south-east, north-west, north-east.
-        terrain_file(ALPS_BLOCK, entry, &[10, 20, 30, 40])
+        terrain_file(ALPS_BLOCK, &[(0, sub_block(63, 1, 4, 0))], &[0x12, 0x3F])
     }
 
     #[test]
@@ -300,24 +391,44 @@ mod tests {
         let bytes = alps_terrain_file();
         let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
 
-        let south_west = point!(x: 10.25, y: 47.25);
-        let north_east = point!(x: 10.75, y: 47.75);
+        let south_west = point!(x: 10.015, y: 47.015);
+        let north_east = point!(x: 10.045, y: 47.045);
 
-        assert_eq!(terrain.elevation(&south_west), Some(Length::m(660.0)));
-        assert_eq!(terrain.elevation(&north_east), Some(Length::m(1140.0)));
+        assert_eq!(terrain.elevation(&south_west), Some(Length::m(512.0)));
+        assert_eq!(terrain.elevation(&north_east), Some(Length::m(736.0)));
     }
 
     #[test]
-    fn block_without_cells_lies_at_base() {
-        let mut entry = [0; INDEX_ENTRY_LEN];
-        entry[4..6].copy_from_slice(&(-400i16).to_le_bytes());
-        let dead_sea_block = (31 + 90) * LON_BLOCKS + (35 + 180);
-        let bytes = terrain_file(dead_sea_block, entry, &[]);
+    fn reads_value_across_bytes() {
+        // 10 bit cells of 1, 1000, 3 and 4 steps above sea level.
+        let cells = [0x00, 0x7E, 0x80, 0x0C, 0x04, 0x00];
+        let bytes = terrain_file(ALPS_BLOCK, &[(0, sub_block(SEA_LEVEL, 1, 10, 0))], &cells);
         let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
 
-        let dead_sea = point!(x: 35.5, y: 31.5);
+        let south_east = point!(x: 10.045, y: 47.015);
+
+        assert_eq!(terrain.elevation(&south_east), Some(Length::m(16_000.0)));
+    }
+
+    #[test]
+    fn sub_block_without_cells_lies_at_base() {
+        let dead_sea_block = (31 + 90) * LON_BLOCKS + (35 + 180);
+        let bytes = terrain_file(dead_sea_block, &[(0, sub_block(7, 1, 0, 0))], &[]);
+        let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
+
+        let dead_sea = point!(x: 35.01, y: 31.01);
 
         assert_eq!(terrain.elevation(&dead_sea), Some(Length::m(-400.0)));
+    }
+
+    #[test]
+    fn block_in_sea_lies_at_sea_level() {
+        let bytes = alps_terrain_file();
+        let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
+
+        let north_sea = point!(x: 3.0, y: 55.0);
+
+        assert_eq!(terrain.elevation(&north_sea), Some(Length::m(0.0)));
     }
 
     #[test]
@@ -337,9 +448,16 @@ mod tests {
     }
 
     #[test]
-    fn rejects_block_reaching_past_cells() {
+    fn rejects_sub_block_reaching_past_cells() {
         let mut bytes = alps_terrain_file();
         bytes.pop();
+
+        assert!(Terrain::try_from_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn rejects_unsupported_bit_depth() {
+        let bytes = terrain_file(ALPS_BLOCK, &[(0, sub_block(0, 1, 11, 0))], &[0; 6]);
 
         assert!(Terrain::try_from_bytes(&bytes).is_err());
     }
@@ -349,14 +467,14 @@ mod tests {
         let bytes = alps_terrain_file();
         let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
 
-        assert_eq!(terrain.version(), "1.0.0+20261211");
+        assert_eq!(terrain.version(), "2.0.0+2023.1");
         assert_eq!(terrain.attribution(), "Copernicus");
     }
 
     #[test]
     fn rejects_other_major_version() {
         let mut bytes = alps_terrain_file();
-        bytes[6] = b'2';
+        bytes[6] = b'1';
 
         assert!(Terrain::try_from_bytes(&bytes).is_err());
     }
