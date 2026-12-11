@@ -73,6 +73,7 @@
 //!
 //! ## D
 //!
+//! - **DEM** Digital Elevation Model
 //! - **DTHR** Displaced Threshold
 //!
 //! ## E
@@ -160,6 +161,9 @@ pub mod prelude {
 
 #[cfg(feature = "geojson")]
 pub mod geojson;
+
+#[cfg(feature = "terrain")]
+pub mod terrain;
 
 #[cfg(feature = "handbook")]
 pub mod handbook {

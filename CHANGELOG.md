@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read the territory of airports from AIXM 5.x
 - Read airspaces from AIXM 5.x
 - Alert areas with their activity, e.g. parachute jumping
+- Look up the terrain elevation of any point with the `terrain` feature
 
 ### Changed
 

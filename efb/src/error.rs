@@ -88,6 +88,12 @@ pub enum Error {
     #[cfg(feature = "sqlite")]
     Database(String),
 
+    // Errors that originate from the terrain:
+    //
+    /// The bytes are no valid terrain file.
+    #[cfg(feature = "terrain")]
+    InvalidTerrain(String),
+
     // Errors that originate from the mass & balance planning:
     //
     /// The number of masses doesn't match the number of stations to which the
@@ -150,6 +156,8 @@ impl fmt::Display for Error {
 
             #[cfg(feature = "sqlite")]
             Self::Database(msg) => write!(f, "database error: {msg}"),
+            #[cfg(feature = "terrain")]
+            Self::InvalidTerrain(reason) => write!(f, "invalid terrain: {reason}"),
 
             Self::UnexpectedMassesForStations => {
                 write!(f, "mass should match to aircraft's stations")
