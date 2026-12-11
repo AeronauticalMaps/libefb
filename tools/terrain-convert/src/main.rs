@@ -16,18 +16,22 @@
 //! Converts the Copernicus DEM into a terrain file of `efb::terrain`.
 //!
 //! ```text
-//! terrain-convert <DEM> <OUTPUT>
+//! terrain-convert <DEM> <OUTPUT> <VERSION> <ATTRIBUTION>
 //! ```
 //!
 //! `DEM` is any raster GDAL reads in EPSG:4326, such as the VRT of the
 //! GLO-90 tiles Kartograf builds. Each 1° block gets the coarsest level
 //! at which no cell lies more than `TOLERANCE` above its terrain.
+//!
+//! `VERSION` is a SemVer such as `1.0.0`, to which the converter adds
+//! the date of the build: `1.0.0+20261211`. `ATTRIBUTION` credits the
+//! sources of the DEM.
 
 use std::error::Error;
 use std::fs;
 use std::ops::Range;
 
-use efb::terrain::{MAGIC, VERSION};
+use efb::terrain::MAGIC;
 use gdal::raster::RasterBand;
 use gdal::Dataset;
 
@@ -42,9 +46,10 @@ const MAX_SHIFT: u8 = 7;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let [_, dem, output] = args.as_slice() else {
-        return Err("usage: terrain-convert <DEM> <OUTPUT>".into());
+    let [_, dem, output, version, attribution] = args.as_slice() else {
+        return Err("usage: terrain-convert <DEM> <OUTPUT> <VERSION> <ATTRIBUTION>".into());
     };
+    let version = format!("{version}+{}", chrono::Utc::now().format("%Y%m%d"));
 
     let dataset = Dataset::open(dem)?;
     let band = dataset.rasterband(1)?;
@@ -63,8 +68,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         eprintln!("[terrain-convert] {lat}°: {} MB", cells.len() / 1_000_000);
     }
 
-    fs::write(output, [&MAGIC[..], &VERSION.to_le_bytes(), &index, &cells].concat())?;
+    let header = [&MAGIC[..], &text(&version)?, &text(attribution)?].concat();
+    fs::write(output, [header, index, cells].concat())?;
     Ok(())
+}
+
+/// The text as `efb::terrain` reads it: UTF-8, prefixed by its length.
+fn text(text: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    let len = u16::try_from(text.len())?;
+    Ok([&len.to_le_bytes()[..], text.as_bytes()].concat())
 }
 
 /// The heights of a block in meters, row by row from the north.

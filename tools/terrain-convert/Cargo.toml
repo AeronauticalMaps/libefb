@@ -25,5 +25,6 @@ publish = false
 # bindgen generates the bindings for the installed GDAL, which may be
 # newer than the bindings the gdal crate ships.
 [dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
 efb = { path = "../../efb", features = ["terrain"] }
 gdal = { version = "0.19", features = ["bindgen"] }

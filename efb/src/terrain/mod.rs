@@ -23,11 +23,16 @@
 //!
 //! All integers are little-endian. The file holds three sections:
 //!
-//! | Section | Size                    | Content                          |
-//! |---------|-------------------------|----------------------------------|
-//! | Header  | 8 bytes                 | magic `EFBT`, version as `u32`   |
-//! | Index   | 180 × 360 × 8 bytes     | one entry per 1° × 1° block      |
-//! | Cells   | variable                | the cells of all blocks          |
+//! | Section | Size                | Content                               |
+//! |---------|---------------------|---------------------------------------|
+//! | Header  | variable            | magic `EFBT`, version, attribution    |
+//! | Index   | 180 × 360 × 8 bytes | one entry per 1° × 1° block           |
+//! | Cells   | variable            | the cells of all blocks               |
+//!
+//! The version and the attribution are UTF-8, each prefixed by its
+//! length as `u16`. The version is a SemVer such as `1.0.0+20261211`:
+//! its major is the layout of the file, its minor and patch the state
+//! of the data, and its build metadata the date the file was built.
 //!
 //! The index runs from south to north, and within a row from west to
 //! east. Each entry holds:
@@ -55,10 +60,9 @@ use crate::measurements::Length;
 /// The magic bytes a terrain file starts with.
 pub const MAGIC: [u8; 4] = *b"EFBT";
 
-/// The version of the terrain file format.
-pub const VERSION: u32 = 1;
+/// The major version of the file layout this crate reads.
+pub const MAJOR_VERSION: u32 = 1;
 
-const HEADER_LEN: usize = 8;
 const INDEX_ENTRY_LEN: usize = 8;
 const LAT_BLOCKS: usize = 180;
 const LON_BLOCKS: usize = 360;
@@ -78,6 +82,8 @@ const MAX_SHIFT: u8 = 7;
 /// or read into a buffer in the browser.
 #[derive(Clone, Copy, Debug)]
 pub struct Terrain<'a> {
+    version: &'a str,
+    attribution: &'a str,
     index: &'a [u8],
     cells: &'a [u8],
 }
@@ -91,31 +97,34 @@ impl<'a> Terrain<'a> {
     /// # Errors
     ///
     /// Returns [`Error::InvalidTerrain`] if the bytes are no terrain
-    /// file of this version, or if a block reaches past the cells.
+    /// file of [`MAJOR_VERSION`], or if a block reaches past the cells.
     ///
     /// # Examples
     ///
     /// ```
-    /// use efb::terrain::{Terrain, MAGIC, VERSION};
+    /// use efb::terrain::{Terrain, MAGIC};
     ///
     /// // A terrain file whose blocks all lie at sea level.
     /// let mut bytes = MAGIC.to_vec();
-    /// bytes.extend_from_slice(&VERSION.to_le_bytes());
+    /// for text in ["1.0.0+20261211", "© DLR e.V. 2010-2014"] {
+    ///     bytes.extend_from_slice(&(text.len() as u16).to_le_bytes());
+    ///     bytes.extend_from_slice(text.as_bytes());
+    /// }
     /// bytes.resize(bytes.len() + 180 * 360 * 8, 0);
     ///
     /// let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
+    /// assert_eq!(terrain.version(), "1.0.0+20261211");
+    /// assert_eq!(terrain.attribution(), "© DLR e.V. 2010-2014");
     /// ```
     pub fn try_from_bytes(bytes: &'a [u8]) -> Result<Self> {
-        let (header, rest) = bytes
-            .split_at_checked(HEADER_LEN)
-            .ok_or_else(|| invalid("file is shorter than its header"))?;
+        let rest = bytes
+            .strip_prefix(&MAGIC[..])
+            .ok_or_else(|| invalid("file is no terrain file"))?;
+        let (version, rest) = split_text(rest)?;
+        let (attribution, rest) = split_text(rest)?;
 
-        if header[..4] != MAGIC {
-            return Err(invalid("file is no terrain file"));
-        }
-
-        let version = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
-        if version != VERSION {
+        let major = version.split('.').next().and_then(|major| major.parse().ok());
+        if major != Some(MAJOR_VERSION) {
             return Err(invalid("file version is unsupported"));
         }
 
@@ -135,7 +144,23 @@ impl<'a> Terrain<'a> {
             }
         }
 
-        Ok(Self { index, cells })
+        Ok(Self {
+            version,
+            attribution,
+            index,
+            cells,
+        })
+    }
+
+    /// The version of the terrain file, such as `1.0.0+20261211`.
+    pub fn version(&self) -> &'a str {
+        self.version
+    }
+
+    /// The attribution of the sources the terrain is derived from,
+    /// which the app shows with the terrain.
+    pub fn attribution(&self) -> &'a str {
+        self.attribution
     }
 
     /// Returns the terrain elevation above MSL at the point.
@@ -146,12 +171,12 @@ impl<'a> Terrain<'a> {
     /// # Examples
     ///
     /// ```
-    /// # use efb::terrain::{Terrain, MAGIC, VERSION};
+    /// # use efb::terrain::{Terrain, MAGIC};
     /// use efb::measurements::Length;
     /// use geo::point;
     ///
     /// # let mut bytes = MAGIC.to_vec();
-    /// # bytes.extend_from_slice(&VERSION.to_le_bytes());
+    /// # bytes.extend_from_slice(&[1, 0, b'1', 0, 0]);
     /// # bytes.resize(bytes.len() + 180 * 360 * 8, 0);
     /// let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
     ///
@@ -221,6 +246,19 @@ fn cell_within_block(fraction: f64, cells_per_side: usize) -> usize {
     ((fraction * cells_per_side as f64) as usize).min(cells_per_side - 1)
 }
 
+/// Splits a text, prefixed by its length as `u16`, off the bytes.
+fn split_text(bytes: &[u8]) -> Result<(&str, &[u8])> {
+    let (len, rest) = bytes
+        .split_at_checked(2)
+        .ok_or_else(|| invalid("file ends within its header"))?;
+    let (text, rest) = rest
+        .split_at_checked(usize::from(u16::from_le_bytes([len[0], len[1]])))
+        .ok_or_else(|| invalid("file ends within its header"))?;
+    let text = std::str::from_utf8(text).map_err(|_| invalid("header text is no UTF-8"))?;
+
+    Ok((text, rest))
+}
+
 fn invalid(reason: &str) -> Error {
     Error::InvalidTerrain(reason.to_string())
 }
@@ -233,12 +271,13 @@ mod tests {
     // The block from 47°N to 48°N and 10°E to 11°E, in the Alps.
     const ALPS_BLOCK: usize = (47 + 90) * LON_BLOCKS + (10 + 180);
 
-    fn terrain_file(block: usize, entry: [u8; INDEX_ENTRY_LEN], cells: &[u8]) -> Vec<u8> {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend_from_slice(&VERSION.to_le_bytes());
-        bytes.resize(HEADER_LEN + INDEX_LEN, 0);
+    const HEADER: &[u8] = b"EFBT\x0e\x001.0.0+20261211\x0a\x00Copernicus";
 
-        let at = HEADER_LEN + block * INDEX_ENTRY_LEN;
+    fn terrain_file(block: usize, entry: [u8; INDEX_ENTRY_LEN], cells: &[u8]) -> Vec<u8> {
+        let mut bytes = HEADER.to_vec();
+        bytes.resize(HEADER.len() + INDEX_LEN, 0);
+
+        let at = HEADER.len() + block * INDEX_ENTRY_LEN;
         bytes[at..at + INDEX_ENTRY_LEN].copy_from_slice(&entry);
         bytes.extend_from_slice(cells);
         bytes
@@ -300,6 +339,23 @@ mod tests {
     fn rejects_block_reaching_past_cells() {
         let mut bytes = alps_terrain_file();
         bytes.pop();
+
+        assert!(Terrain::try_from_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn reads_version_and_attribution() {
+        let bytes = alps_terrain_file();
+        let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
+
+        assert_eq!(terrain.version(), "1.0.0+20261211");
+        assert_eq!(terrain.attribution(), "Copernicus");
+    }
+
+    #[test]
+    fn rejects_other_major_version() {
+        let mut bytes = alps_terrain_file();
+        bytes[6] = b'2';
 
         assert!(Terrain::try_from_bytes(&bytes).is_err());
     }
