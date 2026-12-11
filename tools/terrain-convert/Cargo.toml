@@ -15,7 +15,9 @@
 
 [package]
 name = "terrain-convert"
-version = "0.1.0"
+# The major and minor of the terrain files the converter writes; the
+# major is the layout `efb::terrain` reads.
+version = "1.0.0"
 edition = "2021"
 authors = ["Joe Pearson"]
 license = "Apache-2.0"
@@ -25,6 +27,5 @@ publish = false
 # bindgen generates the bindings for the installed GDAL, which may be
 # newer than the bindings the gdal crate ships.
 [dependencies]
-chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
 efb = { path = "../../efb", features = ["terrain"] }
 gdal = { version = "0.19", features = ["bindgen"] }

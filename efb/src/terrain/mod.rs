@@ -30,9 +30,10 @@
 //! | Cells   | variable            | the cells of all blocks               |
 //!
 //! The version and the attribution are UTF-8, each prefixed by its
-//! length as `u16`. The version is a SemVer such as `1.0.0+20261211`:
-//! its major is the layout of the file, its minor and patch the state
-//! of the data, and its build metadata the date the file was built.
+//! length as `u16`. The version is a SemVer such as `1.0.0+2023.1`:
+//! its major is the layout of the file, its minor a feature of the
+//! converter, its patch a fix of the data, and its build metadata the
+//! release of the source data.
 //!
 //! The index runs from south to north, and within a row from west to
 //! east. Each entry holds:

@@ -16,16 +16,16 @@
 //! Converts the Copernicus DEM into a terrain file of `efb::terrain`.
 //!
 //! ```text
-//! terrain-convert <DEM> <OUTPUT> <VERSION> <ATTRIBUTION>
+//! terrain-convert <DEM> <OUTPUT> <PATCH> <RELEASE> <ATTRIBUTION>
 //! ```
 //!
 //! `DEM` is any raster GDAL reads in EPSG:4326, such as the VRT of the
 //! GLO-90 tiles Kartograf builds. Each 1° block gets the coarsest level
 //! at which no cell lies more than `TOLERANCE` above its terrain.
 //!
-//! `VERSION` is a SemVer such as `1.0.0`, to which the converter adds
-//! the date of the build: `1.0.0+20261211`. `ATTRIBUTION` credits the
-//! sources of the DEM.
+//! The file's version takes its major and minor from the converter's
+//! own, its patch from `PATCH` and the DEM's `RELEASE` as build
+//! metadata: `1.0.0+2023.1`. `ATTRIBUTION` credits the DEM's sources.
 
 use std::error::Error;
 use std::fs;
@@ -46,10 +46,11 @@ const MAX_SHIFT: u8 = 7;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let [_, dem, output, version, attribution] = args.as_slice() else {
-        return Err("usage: terrain-convert <DEM> <OUTPUT> <VERSION> <ATTRIBUTION>".into());
+    let [_, dem, output, patch, release, attribution] = args.as_slice() else {
+        return Err("usage: terrain-convert <DEM> <OUTPUT> <PATCH> <RELEASE> <ATTRIBUTION>".into());
     };
-    let version = format!("{version}+{}", chrono::Utc::now().format("%Y%m%d"));
+    let (major, minor) = (env!("CARGO_PKG_VERSION_MAJOR"), env!("CARGO_PKG_VERSION_MINOR"));
+    let version = format!("{major}.{minor}.{}+{release}", patch.parse::<u32>()?);
 
     let dataset = Dataset::open(dem)?;
     let band = dataset.rasterband(1)?;
