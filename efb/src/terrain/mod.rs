@@ -17,7 +17,7 @@
 //!
 //! [`Terrain`] reads a compact terrain file and returns the elevation at
 //! any point with two array accesses, fast enough to sample many rays
-//! for best glide.
+//! for best glide. `tools/terrain-convert` makes the terrain file.
 //!
 //! # File Format
 //!

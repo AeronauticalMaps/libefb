@@ -23,6 +23,8 @@ members = [
     "bindings/python",
     "bindings/wasm",
 ]
+# The converter needs GDAL, so the library builds without it.
+exclude = ["tools/terrain-convert"]
 resolver = "2"
 
 [workspace.lints.rust]
