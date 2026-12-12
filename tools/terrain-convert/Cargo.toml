@@ -17,7 +17,7 @@
 name = "terrain-convert"
 # The major and minor of the terrain files the converter writes; the
 # major is the layout `efb::terrain` reads.
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 authors = ["Joe Pearson"]
 license = "Apache-2.0"
