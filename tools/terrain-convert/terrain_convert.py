@@ -17,8 +17,8 @@
 
 Each 1° block splits into 16 x 16 sub-blocks, and each sub-block takes
 the coarsest level at which no cell lies more than TOLERANCE above the
-highest terrain at MAX_LEVEL. The file format is documented in
-`efb/src/terrain/mod.rs`.
+highest terrain at MAX_LEVEL. The file format is specified in
+`efb/src/terrain/ADLR.md`.
 """
 
 import argparse
@@ -36,7 +36,7 @@ VERSION = "2.0"
 TOLERANCE = 60  # m a cell may lie above the highest terrain at MAX_LEVEL
 MAX_LEVEL = 4  # cells of about 430 m
 
-# The layout `efb::terrain` documents.
+# The layout `efb/src/terrain/ADLR.md` specifies.
 MAGIC = b"ADLR"
 SUB_BLOCKS = 16
 DATUM, BASE_STEP, STEP = -512, 32, 16

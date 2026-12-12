@@ -18,52 +18,9 @@
 //! [`Terrain`] reads a terrain file in the ADLR format and returns the
 //! elevation at any point with a few array accesses, fast enough to
 //! sample many rays for best glide. `tools/terrain-convert` makes the
-//! terrain file.
+//! terrain file. The format follows.
 //!
-//! # File Format
-//!
-//! ADLR, the Adaptive DEM Lookup Raster, reads as *Adler*, German for
-//! eagle -- the bird that glides. Like Esri's LERC, it packs each part
-//! of the raster with the bits its span needs; unlike LERC, each part
-//! also picks its own resolution, and every cell holds the highest
-//! elevation within it, so no ridge is ever lower than in reality.
-//!
-//! All integers are little-endian. The file holds four sections:
-//!
-//! | Section    | Size                   | Content                            |
-//! |------------|------------------------|------------------------------------|
-//! | Header     | variable               | magic `ADLR`, version, attribution |
-//! | Index      | 180 × 360 × 6 bytes    | one entry per 1° × 1° block        |
-//! | Sub-blocks | per land block 1 536 B | 16 × 16 entries of 6 bytes         |
-//! | Cells      | variable               | the cells of all sub-blocks        |
-//!
-//! The version and the attribution are UTF-8, each prefixed by its
-//! length as `u16`. The version is a SemVer such as `2.0.0+2023.1`:
-//! its major is the layout of the file, its minor a feature of the
-//! converter, its patch a fix of the data, and its build metadata the
-//! release of the source data.
-//!
-//! The index and the sub-blocks within a block run from south to north,
-//! and within a row from west to east. An index entry holds the number
-//! of the block's sub-block table as `u16`, `0xFFFF` for a block in the
-//! sea, and the offset of its first cell as `u32`. A sub-block entry
-//! holds a `u16` and the offset of its cells from the block's first
-//! cell as `u32`. The `u16` packs:
-//!
-//! | Bits   | Field                                                   |
-//! |--------|---------------------------------------------------------|
-//! | 0..9   | base elevation in steps of 32 m above -512 m            |
-//! | 9..12  | level - 1: the sub-block has 2^level × 2^level cells    |
-//! | 12..16 | bit depth of a cell; 0 for a sub-block at its base      |
-//!
-//! A sub-block spans about 7 km, so its cells span from about 3.5 km at
-//! level 1 to 27 m at level 8. They run from south to north, and within
-//! a row from west to east, each a value of its bit depth, most
-//! significant bit first, starting at a full byte. A cell's elevation
-//! is `-512 + base × 32 + value × 16` meters.
-//!
-//! Each cell holds the highest elevation within it, rounded up, so the
-//! terrain is never lower than the real ground.
+#![doc = include_str!("ADLR.md")]
 
 use geo::Point;
 
@@ -85,8 +42,7 @@ const SUB_BLOCK_ENTRY_LEN: usize = 6;
 const SUB_BLOCK_TABLE_LEN: usize = SUB_BLOCKS_PER_SIDE * SUB_BLOCKS_PER_SIDE * SUB_BLOCK_ENTRY_LEN;
 const SEA: u16 = 0xFFFF;
 
-// Elevations in meters: a datum below the Dead Sea, and the steps of
-// the base and of the cells.
+// Elevations in meters, as `ADLR.md` specifies them.
 const DATUM: i32 = -512;
 const BASE_STEP: i32 = 32;
 const STEP: i32 = 16;
