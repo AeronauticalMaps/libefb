@@ -15,19 +15,26 @@
 
 //! Terrain elevation of the whole earth, derived from the Copernicus DEM.
 //!
-//! [`Terrain`] reads a compact terrain file and returns the elevation at
-//! any point with a few array accesses, fast enough to sample many rays
-//! for best glide. `tools/terrain-convert` makes the terrain file.
+//! [`Terrain`] reads a terrain file in the ADLR format and returns the
+//! elevation at any point with a few array accesses, fast enough to
+//! sample many rays for best glide. `tools/terrain-convert` makes the
+//! terrain file.
 //!
 //! # File Format
+//!
+//! ADLR, the Adaptive DEM Lookup Raster, reads as *Adler*, German for
+//! eagle -- the bird that glides. Like Esri's LERC, it packs each part
+//! of the raster with the bits its span needs; unlike LERC, each part
+//! also picks its own resolution, and every cell holds the highest
+//! elevation within it, so no ridge is ever lower than in reality.
 //!
 //! All integers are little-endian. The file holds four sections:
 //!
 //! | Section    | Size                   | Content                            |
 //! |------------|------------------------|------------------------------------|
-//! | Header     | variable               | magic `EFBT`, version, attribution |
+//! | Header     | variable               | magic `ADLR`, version, attribution |
 //! | Index      | 180 × 360 × 6 bytes    | one entry per 1° × 1° block        |
-//! | Sub-blocks | per land block 1 024 B | 16 × 16 entries of 4 bytes         |
+//! | Sub-blocks | per land block 1 536 B | 16 × 16 entries of 6 bytes         |
 //! | Cells      | variable               | the cells of all sub-blocks        |
 //!
 //! The version and the attribution are UTF-8, each prefixed by its
@@ -41,18 +48,19 @@
 //! of the block's sub-block table as `u16`, `0xFFFF` for a block in the
 //! sea, and the offset of its first cell as `u32`. A sub-block entry
 //! holds a `u16` and the offset of its cells from the block's first
-//! cell in steps of 2 bytes as `u16`. The `u16` packs:
+//! cell as `u32`. The `u16` packs:
 //!
 //! | Bits   | Field                                                   |
 //! |--------|---------------------------------------------------------|
-//! | 0..10  | base elevation in steps of 16 m above -512 m            |
-//! | 10..12 | level - 1: the sub-block has 2^level × 2^level cells    |
+//! | 0..9   | base elevation in steps of 32 m above -512 m            |
+//! | 9..12  | level - 1: the sub-block has 2^level × 2^level cells    |
 //! | 12..16 | bit depth of a cell; 0 for a sub-block at its base      |
 //!
-//! The cells of a sub-block run from south to north, and within a row
-//! from west to east, each a value of its bit depth, most significant
-//! bit first, padded to 2 bytes. A cell's elevation is `-512 + (base +
-//! value) × 16` meters.
+//! A sub-block spans about 7 km, so its cells span from about 3.5 km at
+//! level 1 to 27 m at level 8. They run from south to north, and within
+//! a row from west to east, each a value of its bit depth, most
+//! significant bit first, starting at a full byte. A cell's elevation
+//! is `-512 + base × 32 + value × 16` meters.
 //!
 //! Each cell holds the highest elevation within it, rounded up, so the
 //! terrain is never lower than the real ground.
@@ -63,7 +71,7 @@ use crate::error::{Error, Result};
 use crate::measurements::Length;
 
 /// The magic bytes a terrain file starts with.
-pub const MAGIC: [u8; 4] = *b"EFBT";
+pub const MAGIC: [u8; 4] = *b"ADLR";
 
 /// The major version of the file layout this crate reads.
 pub const MAJOR_VERSION: u32 = 2;
@@ -73,13 +81,14 @@ const LON_BLOCKS: usize = 360;
 const INDEX_ENTRY_LEN: usize = 6;
 const INDEX_LEN: usize = LAT_BLOCKS * LON_BLOCKS * INDEX_ENTRY_LEN;
 const SUB_BLOCKS_PER_SIDE: usize = 16;
-const SUB_BLOCK_ENTRY_LEN: usize = 4;
+const SUB_BLOCK_ENTRY_LEN: usize = 6;
 const SUB_BLOCK_TABLE_LEN: usize = SUB_BLOCKS_PER_SIDE * SUB_BLOCKS_PER_SIDE * SUB_BLOCK_ENTRY_LEN;
 const SEA: u16 = 0xFFFF;
 
-// Elevations in meters: a datum below the Dead Sea and the step of the
-// base and the cells.
+// Elevations in meters: a datum below the Dead Sea, and the steps of
+// the base and of the cells.
 const DATUM: i32 = -512;
+const BASE_STEP: i32 = 32;
 const STEP: i32 = 16;
 
 // 2^10 steps span 16 384 m, more than any sub-block on earth. A value
@@ -251,7 +260,7 @@ impl<'a> Terrain<'a> {
             self.read_value(&sub_block, row * cells_per_side + col)
         };
 
-        let elevation = DATUM + (i32::from(sub_block.base) + value) * STEP;
+        let elevation = DATUM + i32::from(sub_block.base) * BASE_STEP + value * STEP;
         Some(Length::m(elevation as f32))
     }
 
@@ -297,13 +306,13 @@ impl SubBlock {
         let at = table * SUB_BLOCK_TABLE_LEN + i * SUB_BLOCK_ENTRY_LEN;
         let entry = &sub_blocks[at..][..SUB_BLOCK_ENTRY_LEN];
         let packed = u16::from_le_bytes([entry[0], entry[1]]);
-        let offset = u16::from_le_bytes([entry[2], entry[3]]);
+        let offset = u32::from_le_bytes([entry[2], entry[3], entry[4], entry[5]]);
 
         Self {
-            base: packed & 0x3FF,
-            level: (packed >> 10 & 0b11) as u8 + 1,
+            base: packed & 0x1FF,
+            level: (packed >> 9 & 0b111) as u8 + 1,
             bit_depth: (packed >> 12) as u8,
-            offset: block_offset + 2 * usize::from(offset),
+            offset: block_offset + offset as usize,
         }
     }
 
@@ -346,24 +355,24 @@ mod tests {
     use super::*;
     use geo::point;
 
-    const HEADER: &[u8] = b"EFBT\x0c\x002.0.0+2023.1\x0a\x00Copernicus";
+    const HEADER: &[u8] = b"ADLR\x0c\x002.0.0+2023.1\x0a\x00Copernicus";
 
-    // The base of a sub-block at 0 m: (0 - DATUM) / STEP.
-    const SEA_LEVEL: u16 = 32;
+    // The base of a sub-block at 0 m: (0 - DATUM) / BASE_STEP.
+    const SEA_LEVEL: u16 = 16;
 
     // The block from 47°N to 48°N and 10°E to 11°E, in the Alps.
     const ALPS_BLOCK: usize = (47 + 90) * LON_BLOCKS + (10 + 180);
 
-    fn sub_block(base: u16, level: u16, bit_depth: u16, offset: u16) -> [u8; 4] {
-        let packed = base | (level - 1) << 10 | bit_depth << 12;
+    fn sub_block(base: u16, level: u16, bit_depth: u16, offset: u32) -> [u8; 6] {
+        let packed = base | (level - 1) << 9 | bit_depth << 12;
         let [a, b] = packed.to_le_bytes();
-        let [c, d] = offset.to_le_bytes();
-        [a, b, c, d]
+        let [c, d, e, f] = offset.to_le_bytes();
+        [a, b, c, d, e, f]
     }
 
     // A terrain file with one land block, whose sub-blocks lie at sea
     // level but those given.
-    fn terrain_file(block: usize, sub_blocks: &[(usize, [u8; 4])], cells: &[u8]) -> Vec<u8> {
+    fn terrain_file(block: usize, sub_blocks: &[(usize, [u8; 6])], cells: &[u8]) -> Vec<u8> {
         let mut bytes = HEADER.to_vec();
         for i in 0..LAT_BLOCKS * LON_BLOCKS {
             let table = if i == block { 0 } else { SEA };
@@ -381,9 +390,9 @@ mod tests {
     }
 
     // The south-west sub-block of the Alps block with 2 × 2 cells of
-    // 4 bits on a base of 496 m: 1, 2, 3 and 15 steps.
+    // 4 bits on a base of 480 m: 1, 2, 3 and 15 steps.
     fn alps_terrain_file() -> Vec<u8> {
-        terrain_file(ALPS_BLOCK, &[(0, sub_block(63, 1, 4, 0))], &[0x12, 0x3F])
+        terrain_file(ALPS_BLOCK, &[(0, sub_block(31, 1, 4, 0))], &[0x12, 0x3F])
     }
 
     #[test]
@@ -394,14 +403,14 @@ mod tests {
         let south_west = point!(x: 10.015, y: 47.015);
         let north_east = point!(x: 10.045, y: 47.045);
 
-        assert_eq!(terrain.elevation(&south_west), Some(Length::m(512.0)));
-        assert_eq!(terrain.elevation(&north_east), Some(Length::m(736.0)));
+        assert_eq!(terrain.elevation(&south_west), Some(Length::m(496.0)));
+        assert_eq!(terrain.elevation(&north_east), Some(Length::m(720.0)));
     }
 
     #[test]
     fn reads_value_across_bytes() {
         // 10 bit cells of 1, 1000, 3 and 4 steps above sea level.
-        let cells = [0x00, 0x7E, 0x80, 0x0C, 0x04, 0x00];
+        let cells = [0x00, 0x7E, 0x80, 0x0C, 0x04];
         let bytes = terrain_file(ALPS_BLOCK, &[(0, sub_block(SEA_LEVEL, 1, 10, 0))], &cells);
         let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
 
@@ -411,14 +420,28 @@ mod tests {
     }
 
     #[test]
+    fn looks_up_cell_of_finest_level() {
+        // 256 × 256 cells of 1 bit, of which only the north-east one is
+        // a step above sea level.
+        let mut cells = vec![0; 256 * 256 / 8];
+        cells[256 * 256 / 8 - 1] = 0x01;
+        let bytes = terrain_file(ALPS_BLOCK, &[(0, sub_block(SEA_LEVEL, 8, 1, 0))], &cells);
+        let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
+
+        let north_east = point!(x: 10.06249, y: 47.06249);
+
+        assert_eq!(terrain.elevation(&north_east), Some(Length::m(16.0)));
+    }
+
+    #[test]
     fn sub_block_without_cells_lies_at_base() {
         let dead_sea_block = (31 + 90) * LON_BLOCKS + (35 + 180);
-        let bytes = terrain_file(dead_sea_block, &[(0, sub_block(7, 1, 0, 0))], &[]);
+        let bytes = terrain_file(dead_sea_block, &[(0, sub_block(3, 1, 0, 0))], &[]);
         let terrain = Terrain::try_from_bytes(&bytes).expect("terrain should be valid");
 
         let dead_sea = point!(x: 35.01, y: 31.01);
 
-        assert_eq!(terrain.elevation(&dead_sea), Some(Length::m(-400.0)));
+        assert_eq!(terrain.elevation(&dead_sea), Some(Length::m(-416.0)));
     }
 
     #[test]
