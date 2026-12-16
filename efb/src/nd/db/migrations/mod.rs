@@ -22,9 +22,10 @@ const INITIAL: &str = include_str!("V001__Initial_navigation_data.sql");
 const OPTIONAL_RUNWAY_DATA: &str = include_str!("V002__Optional_runway_data.sql");
 const TERRITORY_LETTERS: &str = include_str!("V003__Territory_letters.sql");
 const ALERT_AREAS: &str = include_str!("V004__Alert_areas.sql");
+const ANY_SOURCE_FORMAT: &str = include_str!("V005__Any_source_format.sql");
 
 #[allow(unused)]
-pub(super) const SCHEMA_VERSION: u32 = 4;
+pub(super) const SCHEMA_VERSION: u32 = 5;
 
 /// Brings the database up to [`SCHEMA_VERSION`].
 ///
@@ -34,18 +35,28 @@ pub(super) const SCHEMA_VERSION: u32 = 4;
 /// doesn't own the connection, so we flip it here where we know
 /// we're about to touch the schema.
 pub(super) fn migrate(conn: &mut Connection) -> Result<()> {
+    // the foreign keys can't be switched within a transaction
+    if !conn.is_autocommit() {
+        return Err(Error::Database(
+            "migrate() should not be called inside an active transaction".into(),
+        ));
+    }
+
+    // a migration that rebuilds a table drops it, which would cascade
+    // with the foreign keys on, so they are off while the migrations run
+    // ("Making Other Kinds Of Table Schema Changes" of SQLite's ALTER
+    // TABLE)
+    conn.pragma_update(None, "foreign_keys", "OFF")?;
+    migrations().to_latest(conn)?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
 
     let foreign_keys_enabled: i64 =
         conn.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
 
     if foreign_keys_enabled == 1 {
-        migrations().to_latest(conn)?;
         Ok(())
     } else {
-        Err(Error::Database(
-            "failed to enable SQLite foreign keys; migrate() should not called inside an active transaction".into(),
-        ))
+        Err(Error::Database("failed to enable SQLite foreign keys".into()))
     }
 }
 
@@ -57,6 +68,7 @@ fn migrations() -> Migrations<'static> {
         M::up(OPTIONAL_RUNWAY_DATA),
         M::up(TERRITORY_LETTERS),
         M::up(ALERT_AREAS),
+        M::up(ANY_SOURCE_FORMAT).foreign_key_check(),
     ])
 }
 
@@ -118,6 +130,44 @@ mod tests {
         )
         .expect("alert area should be stored");
         assert_eq!(count("airspaces_rtree"), 1);
+    }
+
+    #[test]
+    fn any_source_format_keeps_stored_navigation_data() {
+        let mut conn = Connection::open_in_memory().expect("database should open");
+        migrations()
+            .to_version(&mut conn, 4)
+            .expect("schema 4 should be created");
+
+        conn.execute_batch(
+            "INSERT INTO partitions (id, source_format) VALUES ('ed', 'aixm');
+             INSERT INTO airspaces (partition_id, name, airspace_type, ceiling_kind,
+                                    floor_kind, min_lat, min_lon, max_lat, max_lon)
+             VALUES ('ed', 'KOELN/BONN', 'ctr', 'msl', 'gnd', 50.7, 6.9, 51.0, 7.4);",
+        )
+        .expect("airspace should be stored in schema 4");
+
+        migrate(&mut conn).expect("schema 5 should be migrated to");
+
+        conn.execute(
+            "INSERT INTO partitions (id, source_format) VALUES ('ek', 'ofmx')",
+            [],
+        )
+        .expect("partition of any source format should be stored");
+
+        let airspaces: i64 = conn
+            .query_row("SELECT count(*) FROM airspaces", [], |row| row.get(0))
+            .expect("airspaces should be counted");
+        assert_eq!(airspaces, 1);
+
+        // the airspaces still reference the partitions, and are deleted
+        // with them
+        conn.execute("DELETE FROM partitions WHERE id = 'ed'", [])
+            .expect("partition should be deleted");
+        let airspaces: i64 = conn
+            .query_row("SELECT count(*) FROM airspaces", [], |row| row.get(0))
+            .expect("airspaces should be counted");
+        assert_eq!(airspaces, 0);
     }
 
     #[test]

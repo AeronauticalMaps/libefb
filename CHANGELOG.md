@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert areas of ARINC 424 load as alert areas instead of restricted areas
 - The database migration to schema 4 clears the stored airspaces, which
   are back once the navigation data is loaded again
+- The database stores navigation data of any source format; the
+  migration to schema 5 keeps the stored data
 
 ### Fixed
 
