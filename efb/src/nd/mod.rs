@@ -70,6 +70,8 @@ pub enum SourceFormat {
     OpenAir,
     /// AIXM 5.x navigation data.
     Aixm,
+    /// OFMX navigation data of open flightmaps.
+    Ofmx,
 }
 
 impl fmt::Display for SourceFormat {
@@ -78,6 +80,7 @@ impl fmt::Display for SourceFormat {
             SourceFormat::A424 => write!(f, "ARINC 424"),
             SourceFormat::OpenAir => write!(f, "OpenAir"),
             SourceFormat::Aixm => write!(f, "AIXM"),
+            SourceFormat::Ofmx => write!(f, "OFMX"),
         }
     }
 }

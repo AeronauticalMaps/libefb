@@ -15,6 +15,7 @@
 
 mod aixm;
 mod arinc424;
+mod ofmx;
 mod openair;
 
 use geo::{Coord, Destination, Geodesic, Point};

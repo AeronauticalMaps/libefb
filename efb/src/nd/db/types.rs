@@ -267,6 +267,7 @@ impl ToSql for SourceFormat {
             Self::A424 => b"a424",
             Self::OpenAir => b"openair",
             Self::Aixm => b"aixm",
+            Self::Ofmx => b"ofmx",
         })))
     }
 }
@@ -277,6 +278,7 @@ impl FromSql for SourceFormat {
             "a424" => Ok(Self::A424),
             "openair" => Ok(Self::OpenAir),
             "aixm" => Ok(Self::Aixm),
+            "ofmx" => Ok(Self::Ofmx),
             other => Err(FromSqlError::Other(
                 format!("unknown source_format: {other}").into(),
             )),

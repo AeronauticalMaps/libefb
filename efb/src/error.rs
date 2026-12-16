@@ -64,6 +64,8 @@ pub enum Error {
     },
     /// The AIXM navigation data or one of its records is invalid.
     InvalidAixm(String),
+    /// The OFMX navigation data or one of its records is invalid.
+    InvalidOfmx(String),
     /// The string that should be parsed to create some type is malformed.
     UnexpectedString,
     /// The value that should be returned is implausible.
@@ -137,6 +139,7 @@ impl fmt::Display for Error {
                 write!(f, "invalid ARINC 424: {error} ({s})")
             }
             Self::InvalidAixm(error) => write!(f, "invalid AIXM: {error}"),
+            Self::InvalidOfmx(error) => write!(f, "invalid OFMX: {error}"),
             Self::UnexpectedString => write!(f, "unexpected string"),
             Self::ImplausibleValue => write!(f, "value seams implausuble"),
 

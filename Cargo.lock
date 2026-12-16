@@ -396,6 +396,7 @@ dependencies = [
  "geo",
  "geojson",
  "log",
+ "ofmx",
  "rstar 0.12.2",
  "rusqlite",
  "rusqlite_migration",

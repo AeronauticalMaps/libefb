@@ -71,6 +71,8 @@ typedef enum {
   OpenAir,
   /// AIXM 5.x navigation data.
   Aixm,
+  /// OFMX navigation data of open flightmaps.
+  Ofmx,
 } EfbSourceFormat;
 
 /// Speed unit with _m/s_ as SI unit.
