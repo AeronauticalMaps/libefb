@@ -111,6 +111,46 @@ code_list! {
 }
 
 code_list! {
+    /// The type of a VOR (codeTypeVor).
+    CodeTypeVor {
+        /// A conventional VOR.
+        VOR = "VOR",
+        /// A Doppler VOR.
+        DVOR = "DVOR",
+        /// Any other VOR.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The class of an NDB (codeClassNdb).
+    CodeClassNdb {
+        /// An en-route NDB.
+        B = "B",
+        /// A locator.
+        L = "L",
+        /// A marine beacon.
+        M = "M",
+        /// Any other NDB.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The unit of a frequency (uomFreq).
+    UomFreq {
+        /// Hertz.
+        HZ = "HZ",
+        /// Kilohertz.
+        KHZ = "KHZ",
+        /// Megahertz.
+        MHZ = "MHZ",
+        /// Gigahertz.
+        GHZ = "GHZ",
+    }
+}
+
+code_list! {
     /// The type of an aerodrome or heliport (codeTypeAdHp).
     CodeTypeAdHp {
         /// An aerodrome only.

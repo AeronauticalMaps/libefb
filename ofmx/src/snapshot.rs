@@ -20,7 +20,8 @@ use chrono::{DateTime, NaiveDate};
 use quick_xml::events::Event;
 
 use crate::features::{
-    AirportHeliport, DesignatedPoint, Runway, RunwayDeclaredDistance, RunwayDirection,
+    AirportHeliport, DesignatedPoint, Runway, RunwayDeclaredDistance, RunwayDirection, DME, NDB,
+    TACAN, VOR,
 };
 use crate::stream::{attribute, Stream};
 use crate::Error;
@@ -63,6 +64,10 @@ pub struct Snapshot {
     runway_directions: Vec<RunwayDirection>,
     runway_declared_distances: Vec<RunwayDeclaredDistance>,
     designated_points: Vec<DesignatedPoint>,
+    vors: Vec<VOR>,
+    dmes: Vec<DME>,
+    ndbs: Vec<NDB>,
+    tacans: Vec<TACAN>,
     errors: Vec<Error>,
 }
 
@@ -104,6 +109,28 @@ impl Snapshot {
     /// Returns the designated points of the snapshot.
     pub fn designated_points(&self) -> &[DesignatedPoint] {
         &self.designated_points
+    }
+
+    /// Returns the VORs of the snapshot.
+    pub fn vors(&self) -> &[VOR] {
+        &self.vors
+    }
+
+    /// Returns the DMEs of the snapshot. A DME that is collocated with a
+    /// VOR refers to it by the VOR's UID.
+    pub fn dmes(&self) -> &[DME] {
+        &self.dmes
+    }
+
+    /// Returns the NDBs of the snapshot.
+    pub fn ndbs(&self) -> &[NDB] {
+        &self.ndbs
+    }
+
+    /// Returns the TACANs of the snapshot. A TACAN that is collocated with
+    /// a VOR refers to it by the VOR's UID.
+    pub fn tacans(&self) -> &[TACAN] {
+        &self.tacans
     }
 
     /// Returns the errors of the records that could not be read.
@@ -183,6 +210,10 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
     let mut runway_directions = Vec::new();
     let mut runway_declared_distances = Vec::new();
     let mut designated_points = Vec::new();
+    let mut vors = Vec::new();
+    let mut dmes = Vec::new();
+    let mut ndbs = Vec::new();
+    let mut tacans = Vec::new();
     let mut errors = Vec::new();
 
     while has_children {
@@ -210,6 +241,10 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
                     let point = DesignatedPoint::read(&mut stream, &element);
                     keep(point, &mut designated_points, &mut errors)?
                 }
+                "Vor" => keep(VOR::read(&mut stream, &element), &mut vors, &mut errors)?,
+                "Dme" => keep(DME::read(&mut stream, &element), &mut dmes, &mut errors)?,
+                "Ndb" => keep(NDB::read(&mut stream, &element), &mut ndbs, &mut errors)?,
+                "Tcn" => keep(TACAN::read(&mut stream, &element), &mut tacans, &mut errors)?,
                 _ => stream.skip(&element)?,
             },
             Event::End(_) => break,
@@ -226,6 +261,10 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
         runway_directions,
         runway_declared_distances,
         designated_points,
+        vors,
+        dmes,
+        ndbs,
+        tacans,
         errors,
     })
 }

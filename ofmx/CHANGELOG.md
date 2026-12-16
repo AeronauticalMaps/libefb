@@ -13,5 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Aerodromes and heliports
 - Runways with their directions and declared distances
 - Designated points
+- VORs, DMEs, NDBs and TACANs, with the VOR a DME or TACAN is
+  collocated with
 - Coordinates in decimal degrees and in degrees, minutes and seconds
 - The geodetic datum of each position

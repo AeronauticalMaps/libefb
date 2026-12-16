@@ -67,12 +67,12 @@ mod snapshot;
 mod stream;
 
 pub use codes::{
-    CodeCompositionSfc, CodeDatum, CodeDayPeriod, CodeTypeAdHp, CodeTypeDeclDistRwy,
-    CodeTypeDesigPt, UomDistHorz, UomElev,
+    CodeClassNdb, CodeCompositionSfc, CodeDatum, CodeDayPeriod, CodeTypeAdHp, CodeTypeDeclDistRwy,
+    CodeTypeDesigPt, CodeTypeVor, UomDistHorz, UomElev, UomFreq,
 };
 pub use error::Error;
 pub use features::{
     AhpUid, AirportHeliport, DesignatedPoint, PointUid, RddUid, RdnUid, Runway,
-    RunwayDeclaredDistance, RunwayDirection, RwyUid,
+    RunwayDeclaredDistance, RunwayDirection, RwyUid, DME, NDB, TACAN, VOR,
 };
 pub use snapshot::{read_snapshot, Snapshot, Version};
