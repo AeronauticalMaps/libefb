@@ -66,7 +66,13 @@ mod features;
 mod snapshot;
 mod stream;
 
-pub use codes::{CodeDatum, CodeTypeAdHp, CodeTypeDesigPt, UomElev};
+pub use codes::{
+    CodeCompositionSfc, CodeDatum, CodeDayPeriod, CodeTypeAdHp, CodeTypeDeclDistRwy,
+    CodeTypeDesigPt, UomDistHorz, UomElev,
+};
 pub use error::Error;
-pub use features::{AhpUid, AirportHeliport, DesignatedPoint, PointUid};
+pub use features::{
+    AhpUid, AirportHeliport, DesignatedPoint, PointUid, RddUid, RdnUid, Runway,
+    RunwayDeclaredDistance, RunwayDirection, RwyUid,
+};
 pub use snapshot::{read_snapshot, Snapshot, Version};

@@ -125,6 +125,109 @@ code_list! {
 }
 
 code_list! {
+    /// The composition of a surface (codeCompositionSfc).
+    CodeCompositionSfc {
+        /// Asphalt.
+        ASPH = "ASPH",
+        /// Asphalt and grass.
+        ASP_GRS = "ASP+GRS",
+        /// Concrete.
+        CONC = "CONC",
+        /// Concrete and asphalt.
+        CONC_ASPH = "CONC+ASPH",
+        /// Concrete and grass.
+        CONC_GRS = "CONC+GRS",
+        /// Grass.
+        GRASS = "GRASS",
+        /// Sand.
+        SAND = "SAND",
+        /// Water.
+        WATER = "WATER",
+        /// Bituminous surfaces bound in place.
+        BITUM = "BITUM",
+        /// Brick.
+        BRICK = "BRICK",
+        /// Water-bound crushed rock.
+        MACADAM = "MACADAM",
+        /// Stone.
+        STONE = "STONE",
+        /// Coral.
+        CORAL = "CORAL",
+        /// Clay.
+        CLAY = "CLAY",
+        /// A high iron clay of tropical areas.
+        LATERITE = "LATERITE",
+        /// Graded or rolled earth.
+        GRADE = "GRADE",
+        /// Gravel.
+        GRAVE = "GRAVE",
+        /// Ice.
+        ICE = "ICE",
+        /// Snow.
+        SNOW = "SNOW",
+        /// A protective laminate, usually of rubber.
+        MEMBRANE = "MEMBRANE",
+        /// Steel or aluminium.
+        METAL = "METAL",
+        /// A portable landing mat.
+        MATS = "MATS",
+        /// Pierced steel planking.
+        PSP = "PSP",
+        /// Wood.
+        WOOD = "WOOD",
+        /// Any other surface.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The type of a declared distance of a runway direction
+    /// (codeTypeDeclDistRwy).
+    CodeTypeDeclDistRwy {
+        /// The landing distance available.
+        LDA = "LDA",
+        /// The take-off run available.
+        TORA = "TORA",
+        /// The take-off distance available.
+        TODA = "TODA",
+        /// The accelerate-stop distance available.
+        ASDA = "ASDA",
+        /// The displacement of the threshold.
+        DPLM = "DPLM",
+        /// Any other distance.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The period of the day something applies to (codeDayPeriod).
+    CodeDayPeriod {
+        /// By day.
+        D = "D",
+        /// By night.
+        N = "N",
+        /// By day and night.
+        A = "A",
+        /// Any other period.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The unit of a horizontal distance (uomDistHorz).
+    UomDistHorz {
+        /// Nautical miles.
+        NM = "NM",
+        /// Kilometres.
+        KM = "KM",
+        /// Metres.
+        M = "M",
+        /// Feet.
+        FT = "FT",
+    }
+}
+
+code_list! {
     /// The unit of an elevation (uomElev).
     UomElev {
         /// Feet.

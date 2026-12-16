@@ -22,9 +22,11 @@ use crate::Error;
 
 mod airport_heliport;
 mod designated_point;
+mod runway;
 
 pub use airport_heliport::{AhpUid, AirportHeliport};
 pub use designated_point::DesignatedPoint;
+pub use runway::{RddUid, RdnUid, Runway, RunwayDeclaredDistance, RunwayDirection, RwyUid};
 
 /// The UID of a point feature, e.g. a `DpnUid` or `VorUid`, which
 /// identifies the feature by its code and position.

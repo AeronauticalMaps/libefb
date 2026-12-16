@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Streaming reader for OFMX 0.1 and 0.2 snapshots
 - Aerodromes and heliports
+- Runways with their directions and declared distances
 - Designated points
 - Coordinates in decimal degrees and in degrees, minutes and seconds
 - The geodetic datum of each position

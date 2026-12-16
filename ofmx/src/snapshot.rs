@@ -19,7 +19,9 @@ use std::io::BufRead;
 use chrono::{DateTime, NaiveDate};
 use quick_xml::events::Event;
 
-use crate::features::{AirportHeliport, DesignatedPoint};
+use crate::features::{
+    AirportHeliport, DesignatedPoint, Runway, RunwayDeclaredDistance, RunwayDirection,
+};
 use crate::stream::{attribute, Stream};
 use crate::Error;
 
@@ -57,6 +59,9 @@ pub struct Snapshot {
     version: Version,
     effective_date: NaiveDate,
     airport_heliports: Vec<AirportHeliport>,
+    runways: Vec<Runway>,
+    runway_directions: Vec<RunwayDirection>,
+    runway_declared_distances: Vec<RunwayDeclaredDistance>,
     designated_points: Vec<DesignatedPoint>,
     errors: Vec<Error>,
 }
@@ -76,6 +81,24 @@ impl Snapshot {
     /// Returns the aerodromes and heliports of the snapshot.
     pub fn airport_heliports(&self) -> &[AirportHeliport] {
         &self.airport_heliports
+    }
+
+    /// Returns the runways of the snapshot. A runway refers to its
+    /// aerodrome by the aerodrome's UID.
+    pub fn runways(&self) -> &[Runway] {
+        &self.runways
+    }
+
+    /// Returns the runway directions of the snapshot. A direction refers
+    /// to its runway by the runway's UID.
+    pub fn runway_directions(&self) -> &[RunwayDirection] {
+        &self.runway_directions
+    }
+
+    /// Returns the declared distances of the snapshot. A declared distance
+    /// refers to its runway direction by the direction's UID.
+    pub fn runway_declared_distances(&self) -> &[RunwayDeclaredDistance] {
+        &self.runway_declared_distances
     }
 
     /// Returns the designated points of the snapshot.
@@ -156,6 +179,9 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
     };
 
     let mut airport_heliports = Vec::new();
+    let mut runways = Vec::new();
+    let mut runway_directions = Vec::new();
+    let mut runway_declared_distances = Vec::new();
     let mut designated_points = Vec::new();
     let mut errors = Vec::new();
 
@@ -166,6 +192,19 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
                 "Ahp" => {
                     let ahp = AirportHeliport::read(&mut stream, &element);
                     keep(ahp, &mut airport_heliports, &mut errors)?
+                }
+                "Rwy" => keep(
+                    Runway::read(&mut stream, &element),
+                    &mut runways,
+                    &mut errors,
+                )?,
+                "Rdn" => {
+                    let rdn = RunwayDirection::read(&mut stream, &element);
+                    keep(rdn, &mut runway_directions, &mut errors)?
+                }
+                "Rdd" => {
+                    let rdd = RunwayDeclaredDistance::read(&mut stream, &element);
+                    keep(rdd, &mut runway_declared_distances, &mut errors)?
                 }
                 "Dpn" => {
                     let point = DesignatedPoint::read(&mut stream, &element);
@@ -183,6 +222,9 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
         version,
         effective_date,
         airport_heliports,
+        runways,
+        runway_directions,
+        runway_declared_distances,
         designated_points,
         errors,
     })
