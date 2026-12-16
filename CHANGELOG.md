@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read the territory of airports from AIXM 5.x
 - Read airspaces from AIXM 5.x
 - Alert areas with their activity, e.g. parachute jumping
-- Read aerodromes and designated points from OFMX of open flightmaps
+- Read aerodromes, runways and designated points from OFMX of open
+  flightmaps
 - The database stores the errors of the navigation data
 - Check if navigation data is empty
 - Display the source format

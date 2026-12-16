@@ -16,13 +16,16 @@
 use std::collections::HashMap;
 
 use log::{debug, info, trace, warn};
-use ofmx::{CodeDatum, CodeTypeDesigPt, UomElev};
+use ofmx::{
+    CodeCompositionSfc, CodeDatum, CodeDayPeriod, CodeTypeDeclDistRwy, CodeTypeDesigPt, RdnUid,
+    RwyUid, UomDistHorz, UomElev,
+};
 
 use crate::error::Error;
-use crate::measurements::{Length, LengthUnit};
+use crate::measurements::{Angle, Length, LengthUnit};
 use crate::nd::{
-    AiracCycle, Airport, LocationIndicator, NavigationData, Region, SourceFormat, Waypoint,
-    WaypointUsage,
+    AiracCycle, Airport, LocationIndicator, NavigationData, Region, Runway, RunwaySurface,
+    SourceFormat, Waypoint, WaypointUsage,
 };
 use crate::VerticalDistance;
 
@@ -31,13 +34,14 @@ impl NavigationData {
     ///
     /// The AIRAC cycle is the one effective on the snapshot's effective
     /// date. Aerodromes become airports with their ICAO location indicator
-    /// (`codeIcao`) as ident, e.g. EKRK.
+    /// (`codeIcao`) as ident, e.g. EKRK, and runway directions become the
+    /// runways of their airport.
     /// Designated points become waypoints with their code as ident, and
     /// the points associated with an aerodrome become terminal waypoints
     /// of that aerodrome, e.g. TUBORG in the terminal area of EKCH.
     ///
     /// Aerodromes without an ICAO location indicator are skipped with
-    /// their points.
+    /// their runways and points.
     ///
     /// # Errors
     ///
@@ -61,8 +65,31 @@ impl NavigationData {
             .filter_map(|ahp| Some((ahp.ahp_uid.code_id.as_deref()?, ahp.code_icao.as_deref())))
             .collect();
 
+        let runways_by_uid: HashMap<&RwyUid, &ofmx::Runway> = snapshot
+            .runways()
+            .iter()
+            .map(|rwy| (&rwy.rwy_uid, rwy))
+            .collect();
+
+        let mut declared_distances: HashMap<&RdnUid, Vec<&ofmx::RunwayDeclaredDistance>> =
+            HashMap::new();
+        for declared in snapshot.runway_declared_distances() {
+            // a runway has one set of declared distances, so we take
+            // those by day and leave those by night aside
+            if matches!(
+                declared.rdd_uid.code_day_period,
+                None | Some(CodeDayPeriod::A | CodeDayPeriod::D)
+            ) {
+                declared_distances
+                    .entry(&declared.rdd_uid.rdn_uid)
+                    .or_default()
+                    .push(declared);
+            }
+        }
+
         let mut builder = NavigationData::builder();
         let mut airports = 0u32;
+        let mut runways = 0u32;
         let mut waypoints = 0u32;
 
         for error in snapshot.errors() {
@@ -80,6 +107,37 @@ impl NavigationData {
                 Ok(None) => warn!(
                     "skip aerodrome {:?} without ICAO location indicator",
                     ahp.ahp_uid.code_id
+                ),
+                Err(e) => {
+                    warn!("skip record: {}", e);
+                    builder.add_error(e);
+                }
+            }
+        }
+
+        for direction in snapshot.runway_directions() {
+            let distances = declared_distances
+                .get(&direction.rdn_uid)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+
+            let result = match runways_by_uid.get(&direction.rdn_uid.rwy_uid) {
+                Some(rwy) => runway(direction, rwy, distances, &aerodromes),
+                None => Err(Error::InvalidOfmx(format!(
+                    "runway direction {:?} uses unknown runway {:?}",
+                    direction.rdn_uid.txt_desig, direction.rdn_uid.rwy_uid.txt_desig
+                ))),
+            };
+
+            match result {
+                Ok(Some((airport, rwy))) => {
+                    trace!("loaded runway {} at {}", rwy.designator, airport);
+                    builder.add_runway(airport.to_string(), rwy);
+                    runways += 1;
+                }
+                Ok(None) => warn!(
+                    "skip runway {:?} of aerodrome {:?} without ICAO location indicator",
+                    direction.rdn_uid.txt_desig, direction.rdn_uid.rwy_uid.ahp_uid.code_id
                 ),
                 Err(e) => {
                     warn!("skip record: {}", e);
@@ -112,8 +170,8 @@ impl NavigationData {
             .build();
 
         debug!(
-            "OFMX loading complete: {} airports, {} waypoints",
-            airports, waypoints
+            "OFMX loading complete: {} airports, {} runways, {} waypoints",
+            airports, runways, waypoints
         );
 
         if !nd.errors().is_empty() {
@@ -184,6 +242,21 @@ fn msl(value: f64, uom: Option<&UomElev>) -> Result<VerticalDistance, Error> {
         .map_err(|_| Error::InvalidOfmx(format!("elevation {ft} ft is out of range")))
 }
 
+fn length(value: f64, uom: Option<&UomDistHorz>) -> Result<Length, Error> {
+    let value = value as f32;
+
+    match uom {
+        Some(UomDistHorz::M) => Ok(Length::m(value)),
+        Some(UomDistHorz::FT) => Ok(Length::ft(value)),
+        Some(UomDistHorz::KM) => Ok(Length::km(value)),
+        Some(UomDistHorz::NM) => Ok(Length::nm(value)),
+        uom => Err(Error::InvalidOfmx(format!(
+            "unsupported length unit {}",
+            uom.map_or("-", UomDistHorz::as_str)
+        ))),
+    }
+}
+
 /// Returns the ICAO location indicator of the aerodrome with the UID, or
 /// `None` if the aerodrome has none.
 fn icao_ident<'a>(
@@ -196,6 +269,70 @@ fn icao_ident<'a>(
         .get(code_id)
         .copied()
         .ok_or_else(|| Error::InvalidOfmx(format!("unknown aerodrome {code_id:?}")))
+}
+
+/// Converts a runway direction with its declared distances to a runway
+/// of its airport. Returns `None` for a runway of an aerodrome without
+/// ICAO location indicator.
+fn runway<'a>(
+    direction: &ofmx::RunwayDirection,
+    rwy: &ofmx::Runway,
+    distances: &[&ofmx::RunwayDeclaredDistance],
+    aerodromes: &HashMap<&str, Option<&'a str>>,
+) -> Result<Option<(&'a str, Runway)>, Error> {
+    let Some(airport) = icao_ident(&direction.rdn_uid.rwy_uid.ahp_uid, aerodromes)? else {
+        return Ok(None);
+    };
+
+    let designator = direction.rdn_uid.txt_desig.as_deref().ok_or_else(|| {
+        Error::InvalidOfmx(format!("runway direction at {airport} has no designator"))
+    })?;
+
+    let bearing = direction.val_mag_brg.ok_or_else(|| {
+        Error::InvalidOfmx(format!(
+            "runway {designator} at {airport} has no magnetic bearing"
+        ))
+    })?;
+
+    let len = rwy.val_len.ok_or_else(|| {
+        Error::InvalidOfmx(format!("runway {designator} at {airport} has no length"))
+    })?;
+
+    Ok(Some((
+        airport,
+        Runway {
+            designator: designator.to_string(),
+            bearing: Angle::m(bearing as f32),
+            length: length(len, rwy.uom_dim_rwy.as_ref())?,
+            tora: declared(distances, CodeTypeDeclDistRwy::TORA)?,
+            toda: declared(distances, CodeTypeDeclDistRwy::TODA)?,
+            lda: declared(distances, CodeTypeDeclDistRwy::LDA)?,
+            displaced_threshold: declared(distances, CodeTypeDeclDistRwy::DPLM)?,
+            surface: match rwy.code_composition {
+                Some(CodeCompositionSfc::ASPH | CodeCompositionSfc::CONC_ASPH) => {
+                    Some(RunwaySurface::Asphalt)
+                }
+                Some(CodeCompositionSfc::CONC) => Some(RunwaySurface::Concrete),
+                Some(CodeCompositionSfc::GRASS) => Some(RunwaySurface::Grass),
+                _ => None,
+            },
+            slope: None,
+            elev: VerticalDistance::Gnd,
+        },
+    )))
+}
+
+/// Returns the declared distance of `kind`, e.g. TORA, among `distances`.
+fn declared(
+    distances: &[&ofmx::RunwayDeclaredDistance],
+    kind: CodeTypeDeclDistRwy,
+) -> Result<Option<Length>, Error> {
+    distances
+        .iter()
+        .find(|declared| declared.rdd_uid.code_type.as_ref() == Some(&kind))
+        .and_then(|declared| Some((declared.val_dist?, declared.uom_dist.as_ref())))
+        .map(|(value, uom)| length(value, uom))
+        .transpose()
 }
 
 /// Converts a designated point to a waypoint. Returns `None` for a point
@@ -271,8 +408,8 @@ mod tests {
     use super::*;
     use crate::nd::{Fix, NavAid};
 
-    // EKCH, EKRK and EKBJE1 of the open flightmaps data of Denmark,
-    // shortened to the elements read
+    // EKCH, EKRK with runway 29 and EKBJE1 of the open flightmaps data
+    // of Denmark, shortened to the elements read
     const EKCH: &str = r#"
         <Ahp>
             <AhpUid mid="07f5b2bc-3843-9eff-1f9d-1b43a20d68d0" region="EKDK">
@@ -306,6 +443,57 @@ mod tests {
             <uomDistVer>FT</uomDistVer>
             <valMagVar>4</valMagVar>
         </Ahp>"#;
+
+    const EKRK_RWY_11_29: &str = r#"
+        <Rwy>
+            <RwyUid mid="0b2e3774-36ef-35e9-5e83-ee01f023cbed">
+                <AhpUid mid="835dd948-53ee-3c12-f5fe-97e04b98abb0" region="EKDK">
+                    <codeId>EKRK</codeId>
+                </AhpUid>
+                <txtDesig>11/29</txtDesig>
+            </RwyUid>
+            <valLen>1799</valLen>
+            <valWid>31</valWid>
+            <uomDimRwy>M</uomDimRwy>
+            <codeComposition>ASPH</codeComposition>
+        </Rwy>
+        <Rdn>
+            <RdnUid mid="bb6748fd-dbf9-12a4-f3e0-c57569af7c8e">
+                <RwyUid mid="0b2e3774-36ef-35e9-5e83-ee01f023cbed">
+                    <AhpUid mid="835dd948-53ee-3c12-f5fe-97e04b98abb0" region="EKDK">
+                        <codeId>EKRK</codeId>
+                    </AhpUid>
+                    <txtDesig>11/29</txtDesig>
+                </RwyUid>
+                <txtDesig>29</txtDesig>
+            </RdnUid>
+            <geoLat>55.58306389N</geoLat>
+            <geoLong>012.14038611E</geoLong>
+            <valTrueBrg>296</valTrueBrg>
+            <valMagBrg>292</valMagBrg>
+        </Rdn>"#;
+
+    fn ekrk_rdd_29(code_type: &str, val_dist: u32) -> String {
+        format!(
+            r#"<Rdd>
+                <RddUid>
+                    <RdnUid mid="bb6748fd-dbf9-12a4-f3e0-c57569af7c8e">
+                        <RwyUid mid="0b2e3774-36ef-35e9-5e83-ee01f023cbed">
+                            <AhpUid mid="835dd948-53ee-3c12-f5fe-97e04b98abb0" region="EKDK">
+                                <codeId>EKRK</codeId>
+                            </AhpUid>
+                            <txtDesig>11/29</txtDesig>
+                        </RwyUid>
+                        <txtDesig>29</txtDesig>
+                    </RdnUid>
+                    <codeType>{code_type}</codeType>
+                    <codeDayPeriod>A</codeDayPeriod>
+                </RddUid>
+                <valDist>{val_dist}</valDist>
+                <uomDist>M</uomDist>
+            </Rdd>"#
+        )
+    }
 
     const EKBJE1: &str = r#"
         <Ahp>
@@ -347,6 +535,10 @@ mod tests {
         let members = [
             EKCH.to_string(),
             EKRK.to_string(),
+            EKRK_RWY_11_29.to_string(),
+            ekrk_rdd_29("TORA", 1799),
+            ekrk_rdd_29("LDA", 1740),
+            ekrk_rdd_29("DPLM", 59),
             EKBJE1.to_string(),
             designated_point("TUBORG", "VFR-MRP", Some("EKCH")),
             designated_point("BIRKA", "ICAO", None),
@@ -402,6 +594,30 @@ mod tests {
         assert_eq!(ekrk.iata_designator, "RKE");
         assert_eq!(ekrk.coordinate(), geo::Point::new(12.13142778, 55.58556667));
         assert_eq!(ekrk.elevation, VerticalDistance::Msl(146));
+    }
+
+    #[test]
+    fn loads_runway_with_declared_distances() {
+        let nd = navigation_data();
+
+        let Some(NavAid::Airport(ekrk)) = nd.find("EKRK") else {
+            panic!("EKRK should be an airport");
+        };
+        assert_eq!(
+            ekrk.runways,
+            [Runway {
+                designator: "29".to_string(),
+                bearing: Angle::m(292.0),
+                length: Length::m(1799.0),
+                tora: Some(Length::m(1799.0)),
+                toda: None,
+                lda: Some(Length::m(1740.0)),
+                displaced_threshold: Some(Length::m(59.0)),
+                surface: Some(RunwaySurface::Asphalt),
+                slope: None,
+                elev: VerticalDistance::Gnd,
+            }]
+        );
     }
 
     #[test]
