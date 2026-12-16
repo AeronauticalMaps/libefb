@@ -19,6 +19,7 @@ members = [
     "arinc424",
     "arinc424-derive",
     "efb",
+    "ofmx",
     "bindings/c",
     "bindings/python",
     "bindings/wasm",
