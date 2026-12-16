@@ -16,6 +16,17 @@ writing a helper, check the existing API -- measurements, `core`
 types, builders, `Fix` -- and extend it if a small change covers the
 task.
 
+## Specifications
+
+A parser and its `nd/convert/` submodule implement the format's
+specification -- ARINC 424, AIXM, OFMX and its schema -- and never a
+reverse-engineered data set. How a country's data happens to encode
+something justifies no decision and no comment: cite the
+specification instead. Where the specification leaves a case open,
+the question goes to the human. A data set supplies test records and
+shows where data breaks the specification; such a record is listed
+as an error, not handled by a special rule.
+
 ## Style
 
 - Every source file starts with the Apache 2.0 license header; copy
