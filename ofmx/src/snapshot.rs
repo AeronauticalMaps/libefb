@@ -20,8 +20,8 @@ use chrono::{DateTime, NaiveDate};
 use quick_xml::events::Event;
 
 use crate::features::{
-    AirportHeliport, DesignatedPoint, Runway, RunwayDeclaredDistance, RunwayDirection, DME, NDB,
-    TACAN, VOR,
+    AirportHeliport, Airspace, AirspaceBorder, AirspaceDerivedGeometry, DesignatedPoint,
+    GeographicalBorder, Runway, RunwayDeclaredDistance, RunwayDirection, DME, NDB, TACAN, VOR,
 };
 use crate::stream::{attribute, Stream};
 use crate::Error;
@@ -68,6 +68,10 @@ pub struct Snapshot {
     dmes: Vec<DME>,
     ndbs: Vec<NDB>,
     tacans: Vec<TACAN>,
+    airspaces: Vec<Airspace>,
+    airspace_borders: Vec<AirspaceBorder>,
+    airspace_derived_geometries: Vec<AirspaceDerivedGeometry>,
+    geographical_borders: Vec<GeographicalBorder>,
     errors: Vec<Error>,
 }
 
@@ -131,6 +135,29 @@ impl Snapshot {
     /// a VOR refers to it by the VOR's UID.
     pub fn tacans(&self) -> &[TACAN] {
         &self.tacans
+    }
+
+    /// Returns the airspaces of the snapshot.
+    pub fn airspaces(&self) -> &[Airspace] {
+        &self.airspaces
+    }
+
+    /// Returns the borders of the snapshot's airspaces. A border refers to
+    /// its airspace by the airspace's UID.
+    pub fn airspace_borders(&self) -> &[AirspaceBorder] {
+        &self.airspace_borders
+    }
+
+    /// Returns the shapes of the snapshot that an airspace takes from
+    /// another. Both airspaces are referred to by their UID.
+    pub fn airspace_derived_geometries(&self) -> &[AirspaceDerivedGeometry] {
+        &self.airspace_derived_geometries
+    }
+
+    /// Returns the geographical borders of the snapshot, which a vertex of
+    /// an airspace border refers to by the geographical border's UID.
+    pub fn geographical_borders(&self) -> &[GeographicalBorder] {
+        &self.geographical_borders
     }
 
     /// Returns the errors of the records that could not be read.
@@ -214,6 +241,10 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
     let mut dmes = Vec::new();
     let mut ndbs = Vec::new();
     let mut tacans = Vec::new();
+    let mut airspaces = Vec::new();
+    let mut airspace_borders = Vec::new();
+    let mut airspace_derived_geometries = Vec::new();
+    let mut geographical_borders = Vec::new();
     let mut errors = Vec::new();
 
     while has_children {
@@ -245,6 +276,23 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
                 "Dme" => keep(DME::read(&mut stream, &element), &mut dmes, &mut errors)?,
                 "Ndb" => keep(NDB::read(&mut stream, &element), &mut ndbs, &mut errors)?,
                 "Tcn" => keep(TACAN::read(&mut stream, &element), &mut tacans, &mut errors)?,
+                "Ase" => keep(
+                    Airspace::read(&mut stream, &element),
+                    &mut airspaces,
+                    &mut errors,
+                )?,
+                "Abd" => {
+                    let abd = AirspaceBorder::read(&mut stream, &element);
+                    keep(abd, &mut airspace_borders, &mut errors)?
+                }
+                "Adg" => {
+                    let adg = AirspaceDerivedGeometry::read(&mut stream, &element);
+                    keep(adg, &mut airspace_derived_geometries, &mut errors)?
+                }
+                "Gbr" => {
+                    let gbr = GeographicalBorder::read(&mut stream, &element);
+                    keep(gbr, &mut geographical_borders, &mut errors)?
+                }
                 _ => stream.skip(&element)?,
             },
             Event::End(_) => break,
@@ -265,6 +313,10 @@ pub fn read_snapshot<R: BufRead>(reader: R) -> Result<Snapshot, Error> {
         dmes,
         ndbs,
         tacans,
+        airspaces,
+        airspace_borders,
+        airspace_derived_geometries,
+        geographical_borders,
         errors,
     })
 }

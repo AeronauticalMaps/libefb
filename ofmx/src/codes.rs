@@ -278,6 +278,318 @@ code_list! {
 }
 
 code_list! {
+    /// The type of an airspace (codeTypeAs).
+    CodeTypeAs {
+        /// A national airspace system.
+        NAS = "NAS",
+        /// A flight information region.
+        FIR = "FIR",
+        /// A part of a flight information region.
+        FIR_P = "FIR-P",
+        /// An upper flight information region.
+        UIR = "UIR",
+        /// A part of an upper flight information region.
+        UIR_P = "UIR-P",
+        /// A control area.
+        CTA = "CTA",
+        /// A part of a control area.
+        CTA_P = "CTA-P",
+        /// An oceanic control area.
+        OCA = "OCA",
+        /// A part of an oceanic control area.
+        OCA_P = "OCA-P",
+        /// An upper control area.
+        UTA = "UTA",
+        /// A part of an upper control area.
+        UTA_P = "UTA-P",
+        /// A terminal control area.
+        TMA = "TMA",
+        /// A part of a terminal control area.
+        TMA_P = "TMA-P",
+        /// A control zone.
+        CTR = "CTR",
+        /// A part of a control zone.
+        CTR_P = "CTR-P",
+        /// An oceanic transition area.
+        OTA = "OTA",
+        /// A control sector.
+        SECTOR = "SECTOR",
+        /// A temporarily consolidated sector.
+        SECTOR_C = "SECTOR-C",
+        /// A temporary segregated area.
+        TSA = "TSA",
+        /// A temporary reserved area.
+        TRA = "TRA",
+        /// A cross border area.
+        CBA = "CBA",
+        /// An airspace with a reduced co-ordination procedure.
+        RCA = "RCA",
+        /// A regulated airspace that no other type covers.
+        RAS = "RAS",
+        /// An airway in the form of a corridor.
+        AWY = "AWY",
+        /// A prohibited area.
+        P = "P",
+        /// A restricted area.
+        R = "R",
+        /// A restricted area manageable by an airspace management cell.
+        R_AMC = "R-AMC",
+        /// A danger area.
+        D = "D",
+        /// A danger area manageable by an airspace management cell.
+        D_AMC = "D-AMC",
+        /// Dangerous activities outside of a danger area.
+        D_OTHER = "D-OTHER",
+        /// An air defence identification zone.
+        ADIZ = "ADIZ",
+        /// An airspace for which no flight information region is defined.
+        NO_FIR = "NO-FIR",
+        /// A part of an airspace that is used in aggregations.
+        PART = "PART",
+        /// An airspace with a specified class.
+        CLASS = "CLASS",
+        /// A political or administrative area.
+        POLITICAL = "POLITICAL",
+        /// An alert area.
+        A = "A",
+        /// A warning area.
+        W = "W",
+        /// An airspace protected from specific air traffic.
+        PROTECT = "PROTECT",
+        /// A minimum altitude area.
+        AMA = "AMA",
+        /// An altimeter setting region.
+        ASR = "ASR",
+        /// A radio mandatory zone.
+        RMZ = "RMZ",
+        /// A transponder mandatory zone.
+        TMZ = "TMZ",
+        /// An area for gliders, only in OFMX 0.1.
+        GLDR = "GLDR",
+        /// An area for hang gliders and paragliders, only in OFMX 0.1.
+        HPGLDR = "HPGLDR",
+    }
+}
+
+code_list! {
+    /// The class of an airspace (codeClassAs) according to ICAO Annex 11.
+    CodeClassAs {
+        /// Class A.
+        A = "A",
+        /// Class B.
+        B = "B",
+        /// Class C.
+        C = "C",
+        /// Class D.
+        D = "D",
+        /// Class E.
+        E = "E",
+        /// Class F.
+        F = "F",
+        /// Class G.
+        G = "G",
+        /// Any other class.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The reference of a vertical distance (codeDistVer).
+    CodeDistVer {
+        /// The height above the ground.
+        HEI = "HEI",
+        /// The altitude above mean sea level.
+        ALT = "ALT",
+        /// The height above the WGS 84 ellipsoid.
+        W84 = "W84",
+        /// The altimeter setting that reads zero on the ground.
+        QFE = "QFE",
+        /// The altimeter setting that reads the elevation on the ground.
+        QNH = "QNH",
+        /// The standard altimeter setting.
+        STD = "STD",
+        /// Any other reference.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The unit of a vertical distance (uomDistVer).
+    UomDistVer {
+        /// Feet.
+        FT = "FT",
+        /// Metres.
+        M = "M",
+        /// Flight level in hundreds of feet.
+        FL = "FL",
+        /// Standard metres in tens of metres.
+        SM = "SM",
+    }
+}
+
+code_list! {
+    /// The activity in an airspace or the reason for it (codeActivity).
+    CodeActivity {
+        /// Aerodrome traffic.
+        TFC_AD = "TFC-AD",
+        /// Helicopter traffic.
+        TFC_HELI = "TFC-HELI",
+        /// Training.
+        TRG = "TRG",
+        /// Aerobatics.
+        ACROBAT = "ACROBAT",
+        /// An air show.
+        AIRSHOW = "AIRSHOW",
+        /// Aerial sports.
+        SPORT = "SPORT",
+        /// Ultralight flights.
+        ULM = "ULM",
+        /// Gliding.
+        GLIDER = "GLIDER",
+        /// Paragliding.
+        PARAGLIDER = "PARAGLIDER",
+        /// Hang gliding.
+        HANGGLIDER = "HANGGLIDER",
+        /// Parachute jumping.
+        PARACHUTE = "PARACHUTE",
+        /// Droppings.
+        DROP = "DROP",
+        /// Hot air balloons.
+        BALLOON = "BALLOON",
+        /// The ascent of radiosondes or meteorological balloons.
+        ASCENT = "ASCENT",
+        /// Space flight operations.
+        SPACEFLT = "SPACEFLT",
+        /// Unmanned aerial vehicles.
+        UAV = "UAV",
+        /// Aerial work.
+        WORK = "WORK",
+        /// Seasonal crop dusting.
+        DUSTING = "DUSTING",
+        /// Fire fighting.
+        FIRE = "FIRE",
+        /// Military operations.
+        MILOPS = "MILOPS",
+        /// Refuelling.
+        REFUEL = "REFUEL",
+        /// The climb-out of jet aircraft.
+        JETCLIMB = "JETCLIMB",
+        /// Air combat and exercises.
+        EXERCISE = "EXERCISE",
+        /// Target towing.
+        TOWING = "TOWING",
+        /// Ship exercises.
+        NAVAL = "NAVAL",
+        /// The flight of guided missiles.
+        MISSILES = "MISSILES",
+        /// Aerial gunnery.
+        AIRGUN = "AIRGUN",
+        /// Artillery firing, with the spelling of the schema.
+        ARTILERY = "ARTILERY",
+        /// Shooting from the ground.
+        SHOOT = "SHOOT",
+        /// Blasting operations.
+        BLAST = "BLAST",
+        /// Underwater explosions.
+        WATERBLAST = "WATERBLAST",
+        /// The firing of anti-hail rockets.
+        ANTIHAIL = "ANTIHAIL",
+        /// Bird hazard.
+        BIRD = "BIRD",
+        /// Bird migration.
+        BIRD_MGR = "BIRD-MGR",
+        /// Fireworks.
+        FIREWORK = "FIREWORK",
+        /// High intensity radio transmissions.
+        HI_RADIO = "HI-RADIO",
+        /// High intensity lights.
+        HI_LIGHT = "HI-LIGHT",
+        /// Laser light.
+        LASER = "LASER",
+        /// A nature reserve.
+        NATURE = "NATURE",
+        /// Sensitive fauna.
+        FAUNA = "FAUNA",
+        /// Noise abatement.
+        NO_NOISE = "NO-NOISE",
+        /// An accident investigation.
+        ACCIDENT = "ACCIDENT",
+        /// A highly populated area.
+        POPULATION = "POPULATION",
+        /// Public figures.
+        VIP = "VIP",
+        /// The president.
+        VIP_PRES = "VIP-PRES",
+        /// The vice president.
+        VIP_VICE = "VIP-VICE",
+        /// An oil field.
+        OIL = "OIL",
+        /// A gas field.
+        GAZ = "GAZ",
+        /// An oil refinery.
+        IND_OIL = "IND-OIL",
+        /// A chemical plant.
+        IND_CHEM = "IND-CHEM",
+        /// A nuclear plant.
+        IND_NUCLEAR = "IND-NUCLEAR",
+        /// A technical activity.
+        TECHNICAL = "TECHNICAL",
+        /// Air traffic services.
+        ATS = "ATS",
+        /// Special equipment is required.
+        EQUIPMENT = "EQUIPMENT",
+        /// RVSM equipment is required.
+        EQUIPMENT_RVSM = "EQUIPMENT-RVSM",
+        /// RNAV equipment is required.
+        EQUIPMENT_RNAV = "EQUIPMENT-RNAV",
+        /// A radio with 8.33 kHz channels is required.
+        EQUIPMENT_833 = "EQUIPMENT-833",
+        /// A special procedure.
+        PROCEDURE = "PROCEDURE",
+        /// Model aircraft.
+        AIRMODEL = "AIRMODEL",
+        /// Winch launches.
+        WINCH = "WINCH",
+        /// Any other activity.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The type of the path from an airspace vertex to the next
+    /// (codeTypeAirspaceVertex).
+    CodeTypeAirspaceVertex {
+        /// A great circle.
+        GRC = "GRC",
+        /// A rhumb line.
+        RHL = "RHL",
+        /// A clockwise arc.
+        CWA = "CWA",
+        /// A counter-clockwise arc.
+        CCA = "CCA",
+        /// An arc by edge, given by a point on it.
+        ABE = "ABE",
+        /// A portion of a geographical border.
+        FNT = "FNT",
+        /// Any other path.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
+    /// The type of the path from a vertex of a geographical border to the
+    /// next (codeTypeBorderVertex).
+    CodeTypeBorderVertex {
+        /// A great circle.
+        GRC = "GRC",
+        /// No path, since this is the last vertex.
+        END = "END",
+        /// Any other path.
+        OTHER = "OTHER",
+    }
+}
+
+code_list! {
     /// The geodetic datum a position is given in (codeDatum).
     CodeDatum {
         /// World Geodetic System 1984.

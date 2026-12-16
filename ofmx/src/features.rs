@@ -21,12 +21,19 @@ use crate::stream::{owned, Stream};
 use crate::Error;
 
 mod airport_heliport;
+mod airspace;
 mod designated_point;
+mod geographical_border;
 mod navaid;
 mod runway;
 
 pub use airport_heliport::{AhpUid, AirportHeliport};
+pub use airspace::{
+    Airspace, AirspaceBorder, AirspaceBorderVertex, AirspaceCircularVertex,
+    AirspaceDerivedGeometry, AseUid,
+};
 pub use designated_point::DesignatedPoint;
+pub use geographical_border::{GbrUid, GeographicalBorder, GeographicalBorderVertex};
 pub use navaid::{DME, NDB, TACAN, VOR};
 pub use runway::{RddUid, RdnUid, Runway, RunwayDeclaredDistance, RunwayDirection, RwyUid};
 
