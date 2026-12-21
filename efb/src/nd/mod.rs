@@ -163,6 +163,15 @@ impl NavigationData {
         self.partition_id
     }
 
+    /// Returns `true` if there are no navigation data.
+    pub fn is_empty(&self) -> bool {
+        self.airports.is_empty()
+            && self.airspaces.is_empty()
+            && self.waypoints.is_empty()
+            && self.terminal_waypoints.is_empty()
+            && self.partitions.values().all(NavigationData::is_empty)
+    }
+
     /// Returns all navigation items within the radius around the point.
     ///
     /// Performs a spatial query that:
