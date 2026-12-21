@@ -58,7 +58,10 @@ pub enum Error {
     // Errors that are related to parsing of input data:
     //
     /// The ARINC 424 navigation data record is invalid.
-    InvalidA424 { record: Vec<u8>, error: String },
+    InvalidA424 {
+        record: Vec<u8>,
+        error: arinc424::Error,
+    },
     /// The AIXM navigation data or one of its records is invalid.
     InvalidAixm(String),
     /// The string that should be parsed to create some type is malformed.

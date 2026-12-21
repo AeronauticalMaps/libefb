@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are back once the navigation data is loaded again
 - The database stores navigation data of any source format; the
   migration to schema 5 keeps the stored data
+- An ARINC 424 error points to the columns of the record at which
+  it occurred; the navigation data and the database keep the full
+  error
 
 ### Fixed
 
