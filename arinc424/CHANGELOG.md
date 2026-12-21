@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Added
+
+- Serialize errors with the `serde` feature
+
 ### Changed
 
 - An error points to the columns of the record at which it occurred;

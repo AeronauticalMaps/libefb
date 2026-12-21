@@ -18,6 +18,9 @@ use std::error;
 use std::fmt;
 use std::ops::Range;
 
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
 /// An error that occurred while parsing a record or one of its fields.
 ///
 /// The error points to the [`columns`](Error::columns) of the record at
@@ -38,6 +41,7 @@ use std::ops::Range;
 /// assert_eq!(&data[error.columns], b"X");
 /// ```
 #[derive(Clone, Eq, PartialEq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Error {
     /// The columns of the record at which the error occurred.
     pub columns: Range<usize>,
@@ -50,6 +54,7 @@ pub struct Error {
 /// The field names and expectations are borrowed from the parser and only
 /// owned when an error is deserialized.
 #[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum ErrorKind {
     InvalidRecordLength {
         actual: usize,

@@ -109,6 +109,7 @@ dependencies = [
  "arinc424-derive",
  "criterion",
  "log",
+ "serde",
 ]
 
 [[package]]
