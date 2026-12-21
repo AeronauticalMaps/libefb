@@ -86,4 +86,4 @@ pub(crate) use arinc424_derive::Record;
 
 pub mod fields;
 pub mod records;
-pub use error::Error;
+pub use error::{Error, ErrorKind};

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub enum MagVar {
@@ -28,21 +28,27 @@ pub enum MagVar {
 impl FixedField<'_> for MagVar {
     const LENGTH: usize = 5;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         let code = bytes[0];
         let deg = || -> Result<f32, Error> {
-            Ok(parse_numeric!(4, u32, &bytes[1..5])? as f32 / 10.0) // degrees and tenths
+            Ok(parse_numeric!(
+                4,
+                u32,
+                &bytes[1..5],
+                start + 1)? as f32
+                / 10.0) // degrees and tenths
         };
 
         match code {
             b'E' => Ok(Self::East(deg()?)),
             b'W' => Ok(Self::West(deg()?)),
             b'T' => Ok(Self::OrientedToTrueNorth),
-            _ => Err(Error::InvalidCharacter {
-                field: "Magnetic Variation",
+            _ => Err(ErrorKind::InvalidCharacter {
+                field: "Magnetic Variation".into(),
                 byte: code,
-                expected: "E, W or T as variation direction",
-            }),
+                expected: "E, W or T as variation direction".into(),
+            }
+            .at(start..start + 1)),
         }
     }
 }
@@ -53,13 +59,13 @@ mod tests {
 
     #[test]
     fn parses_mag_var() {
-        let mag_var = MagVar::from_bytes(b"E0140");
+        let mag_var = MagVar::from_bytes(b"E0140", 0);
         assert_eq!(mag_var, Ok(MagVar::East(14.0)));
 
-        let mag_var = MagVar::from_bytes(b"W0410");
+        let mag_var = MagVar::from_bytes(b"W0410", 0);
         assert_eq!(mag_var, Ok(MagVar::West(41.0)));
 
-        let mag_var = MagVar::from_bytes(b"T0000");
+        let mag_var = MagVar::from_bytes(b"T0000", 0);
         assert_eq!(mag_var, Ok(MagVar::OrientedToTrueNorth));
     }
 }

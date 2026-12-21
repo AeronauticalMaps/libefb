@@ -27,8 +27,8 @@ impl<'a> ArcDistance<'a> {
 impl<'a> FixedField<'a> for ArcDistance<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
-        Ok(Self(Numeric::from_bytes(bytes)?))
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+        Ok(Self(Numeric::from_bytes(bytes, start)?))
     }
 }
 
@@ -44,7 +44,7 @@ impl<'a> ArcBearing<'a> {
 impl<'a> FixedField<'a> for ArcBearing<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
-        Ok(Self(Numeric::from_bytes(bytes)?))
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+        Ok(Self(Numeric::from_bytes(bytes, start)?))
     }
 }

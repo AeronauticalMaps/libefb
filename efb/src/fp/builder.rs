@@ -58,12 +58,7 @@ impl FlightPlanningBuilder {
     pub fn build(&self, route: &Route) -> Result<FlightPlanning, Error> {
         info!("building flight planning");
 
-        let fuel_planning = match (
-            &self.aircraft,
-            &self.policy,
-            self.taxi,
-            &self.reserve,
-        ) {
+        let fuel_planning = match (&self.aircraft, &self.policy, self.taxi, &self.reserve) {
             (Some(aircraft), Some(policy), Some(taxi), Some(reserve)) => {
                 debug!("computing fuel planning (policy={:?})", policy);
                 let leg_perf = LegPerformance::new(

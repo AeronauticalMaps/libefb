@@ -41,11 +41,12 @@ rstar = "0.12.2"
 rusqlite = { version = "0.39.0", features = ["bundled"], optional = true }
 rusqlite_migration = { version = "2.5.0", optional = true }
 serde = { version = "1.0.219", features = ["derive", "rc"], optional = true  }
+serde_json = { version = "1.0.149", optional = true }
 time = { version = "0.3.47", features = ["wasm-bindgen"] }
 world_magnetic_model = "0.2.0"
 
 [features]
 geojson = ["dep:geojson"]
 handbook = []
-serde = ["dep:serde", "geo/serde", "rstar/serde"]
-sqlite = ["dep:rusqlite", "dep:rusqlite_migration"]
+serde = ["dep:serde", "arinc424/serde", "geo/serde", "rstar/serde"]
+sqlite = ["dep:rusqlite", "dep:rusqlite_migration", "serde", "dep:serde_json"]

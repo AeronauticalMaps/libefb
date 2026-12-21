@@ -96,7 +96,8 @@ impl<R: BufRead> Stream<R> {
     /// be the last event read.
     pub(crate) fn skip(&mut self, element: &BytesStart) -> Result<(), Error> {
         self.scratch.clear();
-        self.reader.read_to_end_into(element.name(), &mut self.scratch)?;
+        self.reader
+            .read_to_end_into(element.name(), &mut self.scratch)?;
         Ok(())
     }
 }

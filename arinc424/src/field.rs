@@ -14,8 +14,9 @@
 // limitations under the License.
 
 use std::fmt;
+use std::ops::Range;
 
-use crate::Error;
+use crate::{Error, ErrorKind};
 
 /// A fixed-length field type.
 ///
@@ -26,12 +27,14 @@ pub trait FixedField<'a>: Sized {
     /// The fixed length of this field in bytes.
     const LENGTH: usize;
 
-    /// Parse this field from a byte slice.
+    /// Parse this field from a byte slice that starts at the byte offset
+    /// `start` of the record.
     ///
     /// # Errors
     ///
-    /// Returns an error if the byte slice is too short or contains invalid data.
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error>;
+    /// Returns an error at the columns of the byte slice if it is too short or
+    /// contains invalid data.
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error>;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -40,13 +43,36 @@ pub trait FixedField<'a>: Sized {
 
 /// A alpha/numeric field (left-justified, space-padded).
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct Alphanumeric<'a, const N: usize>(pub(super) &'a [u8; N]);
+pub struct Alphanumeric<'a, const N: usize> {
+    pub(super) bytes: &'a [u8; N],
+    pub(super) start: usize,
+}
 
 impl<'a, const N: usize> Alphanumeric<'a, N> {
     /// Returns the field as a bytes.
     #[inline]
     pub fn as_bytes(&self) -> &'a [u8] {
-        self.0
+        self.bytes
+    }
+
+    /// Returns the columns of the record, counted from 0, that the field
+    /// covers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use arinc424::records::Airport;
+    ///
+    /// let data = b"SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
+    /// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+    ///
+    /// // the latitude takes the columns 33 to 41 of the record
+    /// assert_eq!(arpt.latitude.columns(), 32..41);
+    /// assert_eq!(&data[arpt.latitude.columns()], b"N53374900");
+    /// ```
+    #[inline]
+    pub fn columns(&self) -> Range<usize> {
+        self.start..self.start + N
     }
 
     /// Returns the field as a UTF-8 string with trailing spaces removed.
@@ -62,37 +88,38 @@ impl<'a, const N: usize> Alphanumeric<'a, N> {
     /// Returns an empty string if the field contains invalid UTF-8.
     #[inline]
     pub fn as_raw_str(&self) -> &'a str {
-        std::str::from_utf8(self.0).unwrap_or("")
+        std::str::from_utf8(self.bytes).unwrap_or("")
     }
 
     /// Returns `true` if the field contains only spaces.
     #[inline]
     pub fn is_blank(&self) -> bool {
-        self.0.iter().all(|&b| b == b' ')
+        self.bytes.iter().all(|&b| b == b' ')
     }
 
     /// Returns the first byte of the field.
     #[inline]
     pub fn first(&self) -> u8 {
-        self.0[0]
+        self.bytes[0]
     }
 }
 
 impl<'a, const N: usize> FixedField<'a> for Alphanumeric<'a, N> {
     const LENGTH: usize = N;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
         // 1. check if there are enough bytes
         if bytes.len() < N {
-            return Err(Error::InvalidFieldLength {
+            return Err(ErrorKind::InvalidFieldLength {
                 expected: N,
                 actual: bytes.len(),
-            });
+            }
+            .at(start..start + N));
         }
 
         // 2. now we can cast them unsafe
         let arr = unsafe { &*(bytes.as_ptr() as *const [u8; N]) };
-        Ok(Self(arr))
+        Ok(Self { bytes: arr, start })
     }
 }
 
@@ -120,7 +147,10 @@ impl<const N: usize> From<Alphanumeric<'_, N>> for String {
 
 /// A numeric field (right-justified, zero or space-padded).
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct Numeric<'a, const N: usize>(&'a [u8; N]);
+pub struct Numeric<'a, const N: usize> {
+    bytes: &'a [u8; N],
+    start: usize,
+}
 
 macro_rules! numeric_impl {
     ($n:tt => $($method:ident : $t:ty),+) => {
@@ -128,7 +158,7 @@ macro_rules! numeric_impl {
             $(
                 #[inline]
                 pub fn $method(&self) -> Result<$t, Error> {
-                    parse_numeric!($n, $t, self.0)
+                    parse_numeric!($n, $t, self.bytes, self.start)
                 }
             )+
         }
@@ -147,31 +177,52 @@ impl<'a, const N: usize> Numeric<'a, N> {
     /// Returns `true` if the field contains only spaces.
     #[inline]
     pub fn is_blank(&self) -> bool {
-        self.0.iter().all(|&b| b == b' ')
+        self.bytes.iter().all(|&b| b == b' ')
+    }
+
+    /// Returns the columns of the record, counted from 0, that the field
+    /// covers.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use arinc424::records::Airport;
+    ///
+    /// let data = b"SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
+    /// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+    ///
+    /// // the file record number takes the columns 124 to 128 of the record
+    /// assert_eq!(arpt.frn.columns(), 123..128);
+    /// assert_eq!(&data[arpt.frn.columns()], b"35646");
+    /// ```
+    #[inline]
+    pub fn columns(&self) -> Range<usize> {
+        self.start..self.start + N
     }
 }
 
 impl<'a, const N: usize> FixedField<'a> for Numeric<'a, N> {
     const LENGTH: usize = N;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
         // 1. check if there are enough bytes
         if bytes.len() < N {
-            return Err(Error::InvalidFieldLength {
+            return Err(ErrorKind::InvalidFieldLength {
                 expected: N,
                 actual: bytes.len(),
-            });
+            }
+            .at(start..start + N));
         }
 
         // 2. now we can cast them unsafe
         let arr = unsafe { &*(bytes.as_ptr() as *const [u8; N]) };
-        Ok(Self(arr))
+        Ok(Self { bytes: arr, start })
     }
 }
 
 impl<const N: usize> fmt::Debug for Numeric<'_, N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = String::from_utf8_lossy(self.0);
+        let s = String::from_utf8_lossy(self.bytes);
         write!(f, "{s}")
     }
 }
@@ -190,7 +241,7 @@ where
 {
     const LENGTH: usize = T::LENGTH;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
         // Check if all bytes in the field length are spaces
         if bytes
             .get(..T::LENGTH)
@@ -198,7 +249,7 @@ where
         {
             Ok(None)
         } else {
-            T::from_bytes(bytes).map(Some)
+            T::from_bytes(bytes, start).map(Some)
         }
     }
 }

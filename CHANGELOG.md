@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read the territory of airports from AIXM 5.x
 - Read airspaces from AIXM 5.x
 - Alert areas with their activity, e.g. parachute jumping
+- The database stores the errors of the navigation data
+- Check if navigation data is empty
+- Display the source format
 
 ### Changed
 
@@ -23,6 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert areas of ARINC 424 load as alert areas instead of restricted areas
 - The database migration to schema 4 clears the stored airspaces, which
   are back once the navigation data is loaded again
+- The database stores navigation data of any source format; the
+  migration to schema 5 keeps the stored data
+- An ARINC 424 error points to the columns of the record at which
+  it occurred; the navigation data and the database keep the full
+  error
+
+### Removed
+
+- The unused source name of a partition
 
 ### Fixed
 

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.132 NOTAM
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -22,15 +22,16 @@ pub struct NOTAM(bool);
 impl FixedField<'_> for NOTAM {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'N' => Ok(Self(true)),
             b' ' => Ok(Self(false)),
-            byte => Err(Error::InvalidCharacter {
-                field: "NOTAM",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "NOTAM".into(),
                 byte,
-                expected: "N or blank",
-            }),
+                expected: "N or blank".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

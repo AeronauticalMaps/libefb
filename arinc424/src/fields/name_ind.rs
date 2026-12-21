@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum NameInd {
@@ -39,7 +39,7 @@ pub enum NameInd {
 impl FixedField<'_> for NameInd {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"A  " => Ok(Self::AbeamFix),
             b"B  " => Ok(Self::BearingDistanceFix),
@@ -58,11 +58,12 @@ impl FixedField<'_> for NameInd {
             b"V  " => Ok(Self::VFRReportingPointFix),
             b" O " => Ok(Self::LocalizerMarkerWithPublishedFiveLetter),
             b" M " => Ok(Self::LocalizerMarkerWithoutPublishedFiveLetter),
-            _ => Err(Error::InvalidVariant {
-                field: "Name Format Indicator",
+            _ => Err(ErrorKind::InvalidVariant {
+                field: "Name Format Indicator".into(),
                 bytes: Vec::from(bytes),
-                expected: "according to ARINC 424-17 5.196",
-            }),
+                expected: "according to ARINC 424-17 5.196".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

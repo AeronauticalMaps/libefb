@@ -58,7 +58,8 @@ mod tests {
     #[test]
     fn uses_published_mag_var() {
         let eddh = Airport {
-            icao_ident: LocationIndicator::new("EDDH").expect("EDDH should be a location indicator"),
+            icao_ident: LocationIndicator::new("EDDH")
+                .expect("EDDH should be a location indicator"),
             iata_designator: "HAM".to_string(),
             name: "HAMBURG".to_string(),
             coordinate: Point::new(9.988228, 53.630389), // (lon, lat)

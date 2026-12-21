@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum WaypointUsage {
@@ -26,17 +26,18 @@ pub enum WaypointUsage {
 impl FixedField<'_> for WaypointUsage {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
         match &bytes[0] {
             b'B' => Ok(Self::HiLoAltitude),
             b'H' => Ok(Self::HiAltitude),
             b'L' => Ok(Self::LoAltitude),
             b' ' => Ok(Self::TerminalOnly),
-            _ => Err(Error::InvalidVariant {
-                field: "Waypoint Usage",
+            _ => Err(ErrorKind::InvalidVariant {
+                field: "Waypoint Usage".into(),
                 bytes: Vec::from(bytes),
-                expected: "according to ARINC 424-17 5.82",
-            }),
+                expected: "according to ARINC 424-17 5.82".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

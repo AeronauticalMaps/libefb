@@ -16,6 +16,7 @@
 //! Navigation Data.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -69,6 +70,16 @@ pub enum SourceFormat {
     OpenAir,
     /// AIXM 5.x navigation data.
     Aixm,
+}
+
+impl fmt::Display for SourceFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SourceFormat::A424 => write!(f, "ARINC 424"),
+            SourceFormat::OpenAir => write!(f, "OpenAir"),
+            SourceFormat::Aixm => write!(f, "AIXM"),
+        }
+    }
 }
 
 type TerminalWaypoints = HashMap<String, Vec<Arc<Waypoint>>>;
@@ -161,6 +172,15 @@ impl NavigationData {
     /// Returns the identifier of the navigation data.
     pub fn partition_id(&self) -> u64 {
         self.partition_id
+    }
+
+    /// Returns `true` if there are no navigation data.
+    pub fn is_empty(&self) -> bool {
+        self.airports.is_empty()
+            && self.airspaces.is_empty()
+            && self.waypoints.is_empty()
+            && self.terminal_waypoints.is_empty()
+            && self.partitions.values().all(NavigationData::is_empty)
     }
 
     /// Returns all navigation items within the radius around the point.

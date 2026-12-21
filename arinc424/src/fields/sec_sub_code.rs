@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Alphanumeric, Error, FixedField};
+use crate::{Alphanumeric, Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum SecCode {
@@ -30,7 +30,7 @@ pub enum SecCode {
 impl FixedField<'_> for SecCode {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::MORA),
             b'D' => Ok(Self::Navaid),
@@ -40,11 +40,12 @@ impl FixedField<'_> for SecCode {
             b'R' => Ok(Self::CompanyRoute),
             b'T' => Ok(Self::Table),
             b'U' => Ok(Self::Airspace),
-            byte => Err(Error::InvalidCharacter {
-                field: "Section Code",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Section Code".into(),
                 byte,
-                expected: "SEC CODE according to ARINC 424-23 5.4",
-            }),
+                expected: "SEC CODE according to ARINC 424-23 5.4".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }
@@ -78,12 +79,13 @@ pub enum SubCodeKind {
 }
 
 macro_rules! sub_code_error {
-    ($byte:expr) => {
-        Err(Error::InvalidCharacter {
-            field: "Subsection Code",
+    ($byte:expr, $field:expr) => {
+        Err(ErrorKind::InvalidCharacter {
+            field: "Subsection Code".into(),
             byte: $byte,
-            expected: "SUB CODE according to ARINC 424-23 5.5",
-        })
+            expected: "SUB CODE according to ARINC 424-23 5.5".into(),
+        }
+        .at($field.columns()))
     };
 }
 
@@ -100,38 +102,38 @@ impl<'a> SubCode<'a> {
             b' ' => match sec_code {
                 SecCode::Navaid => Ok(SubCodeKind::VHFNavaid),
                 SecCode::CompanyRoute => Ok(SubCodeKind::CompanyRoute),
-                _ => sub_code_error!(b' '),
+                _ => sub_code_error!(b' ', self),
             },
             b'A' => match sec_code {
                 SecCode::Enroute => Ok(SubCodeKind::Waypoint),
                 SecCode::Heliport => Ok(SubCodeKind::Pad),
                 SecCode::Airport => Ok(SubCodeKind::ReferencePoint),
                 SecCode::CompanyRoute => Ok(SubCodeKind::AlternateRecord),
-                _ => sub_code_error!(b'A'),
+                _ => sub_code_error!(b'A', self),
             },
             b'B' => match sec_code {
                 SecCode::Navaid => Ok(SubCodeKind::NDBNavaid),
                 SecCode::Airport => Ok(SubCodeKind::Gate),
-                _ => sub_code_error!(b'B'),
+                _ => sub_code_error!(b'B', self),
             },
             b'C' => match sec_code {
                 SecCode::Heliport | SecCode::Airport => Ok(SubCodeKind::TerminalWaypoint),
                 SecCode::Table => Ok(SubCodeKind::CruisingTable),
                 SecCode::Airspace => Ok(SubCodeKind::ControlledAirspace),
-                _ => sub_code_error!(b'C'),
+                _ => sub_code_error!(b'C', self),
             },
             b'G' => match sec_code {
                 SecCode::Airport => Ok(SubCodeKind::Runway),
-                _ => sub_code_error!(b'G'),
+                _ => sub_code_error!(b'G', self),
             },
             b'R' => match sec_code {
                 SecCode::Airspace => Ok(SubCodeKind::RestrictiveAirspace),
-                _ => sub_code_error!(b'R'),
+                _ => sub_code_error!(b'R', self),
             },
             b'S' => match sec_code {
                 SecCode::MORA => Ok(SubCodeKind::GridMORA),
                 SecCode::Heliport | SecCode::Airport => Ok(SubCodeKind::MSA),
-                _ => sub_code_error!(b'S'),
+                _ => sub_code_error!(b'S', self),
             },
             _ => unimplemented!("SUB CODE D..Z"),
         }

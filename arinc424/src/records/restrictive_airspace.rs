@@ -94,19 +94,10 @@ mod tests {
         assert!(arsp.arc_dist.is_none());
         assert!(arsp.arc_brg.is_none());
         assert_eq!(arsp.lower_limit, Some(LowerUpperLimit::Altitude(11000)));
-        assert_eq!(
-            arsp.lower_unit_indicator,
-            Some(UnitIndicator::MeanSeaLevel)
-        );
+        assert_eq!(arsp.lower_unit_indicator, Some(UnitIndicator::MeanSeaLevel));
         assert_eq!(arsp.upper_limit, Some(LowerUpperLimit::Altitude(17999)));
-        assert_eq!(
-            arsp.upper_unit_indicator,
-            Some(UnitIndicator::MeanSeaLevel)
-        );
-        assert_eq!(
-            arsp.arsp_name.map(|name| name.as_str()),
-            Some("EEL A MOA")
-        );
+        assert_eq!(arsp.upper_unit_indicator, Some(UnitIndicator::MeanSeaLevel));
+        assert_eq!(arsp.arsp_name.map(|name| name.as_str()), Some("EEL A MOA"));
         assert_eq!(arsp.frn.as_u32(), Ok(71568));
         assert_eq!(arsp.cycle.year(), Ok(17));
         assert_eq!(arsp.cycle.cycle(), Ok(13));

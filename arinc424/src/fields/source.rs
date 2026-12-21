@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum Source {
@@ -25,16 +25,17 @@ pub enum Source {
 impl FixedField<'_> for Source {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'Y' => Ok(Self::GovernmentSources),
             b'N' | b' ' => Ok(Self::OtherSources),
             b'T' => Ok(Self::BearingInTrue),
-            byte => Err(Error::InvalidCharacter {
-                field: "Source",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Source".into(),
                 byte,
-                expected: "Y, N or T",
-            }),
+                expected: "Y, N or T".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

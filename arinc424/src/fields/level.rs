@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.19 Level (LEVEL)
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -26,16 +26,17 @@ pub enum Level {
 impl FixedField<'_> for Level {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'B' => Ok(Self::AllAltitudes),
             b'H' => Ok(Self::HighLevelAirwaysAltitudes),
             b'L' => Ok(Self::LowLevelAirwaysAltitudes),
-            byte => Err(Error::InvalidCharacter {
-                field: "Level",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Level".into(),
                 byte,
-                expected: "B, H or L",
-            }),
+                expected: "B, H or L".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

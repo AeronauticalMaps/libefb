@@ -110,7 +110,7 @@ impl NavigationData {
                 warn!("skip record: {}", e);
                 builder.add_error(Error::InvalidA424 {
                     record: bytes.to_vec(),
-                    error: e.to_string(),
+                    error: e,
                 });
             }
         }

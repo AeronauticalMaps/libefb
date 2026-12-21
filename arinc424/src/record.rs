@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// The fixed length of an ARINC 424 record in bytes.
 pub const RECORD_LENGTH: usize = 132;
@@ -37,9 +37,10 @@ pub trait Record<'a>: Sized {
         if bytes.len() == RECORD_LENGTH {
             Self::parse(Fields::new(bytes))
         } else {
-            Err(Error::InvalidRecordLength {
+            Err(ErrorKind::InvalidRecordLength {
                 actual: bytes.len(),
-            })
+            }
+            .at(0..bytes.len()))
         }
     }
 }
@@ -64,7 +65,7 @@ impl<'a> Fields<'a> {
     where
         F: FixedField<'a>,
     {
-        let field = F::from_bytes(&self.bytes[self.index..])?;
+        let field = F::from_bytes(&self.bytes[self.index..], self.index)?;
         self.index += F::LENGTH;
         Ok(field)
     }

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum Datum {
@@ -288,7 +288,7 @@ pub enum Datum {
 impl<'a> FixedField<'a> for Datum {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"ADI" => Ok(Self::ADI),
             b"AFG" => Ok(Self::AFG),
@@ -423,11 +423,12 @@ impl<'a> FixedField<'a> for Datum {
             b"WGE" => Ok(Self::WGE),
             b"YAC" => Ok(Self::YAC),
             b"ZAN" => Ok(Self::ZAN),
-            _ => Err(Error::InvalidVariant {
-                field: "Datum",
+            _ => Err(ErrorKind::InvalidVariant {
+                field: "Datum".into(),
                 bytes: Vec::from(bytes),
-                expected: "datum according to ARINC 424-17 attachment 2",
-            }),
+                expected: "datum according to ARINC 424-17 attachment 2".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }
