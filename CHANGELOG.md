@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alert areas with their activity, e.g. parachute jumping
 - The database stores the errors of the navigation data
 - Check if navigation data is empty
+- Display the source format
 
 ### Changed
 

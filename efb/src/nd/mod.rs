@@ -16,6 +16,7 @@
 //! Navigation Data.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -69,6 +70,16 @@ pub enum SourceFormat {
     OpenAir,
     /// AIXM 5.x navigation data.
     Aixm,
+}
+
+impl fmt::Display for SourceFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SourceFormat::A424 => write!(f, "ARINC 424"),
+            SourceFormat::OpenAir => write!(f, "OpenAir"),
+            SourceFormat::Aixm => write!(f, "AIXM"),
+        }
+    }
 }
 
 type TerminalWaypoints = HashMap<String, Vec<Arc<Waypoint>>>;
