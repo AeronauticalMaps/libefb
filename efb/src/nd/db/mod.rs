@@ -177,6 +177,36 @@ SEURP EDDHEDGRW23    0106632300 N53380900E009595876                          151
     }
 
     #[test]
+    fn round_trip_preserves_errors() {
+        let mut conn = Connection::open_in_memory().expect("memory database should open");
+
+        // runway 05 has no bearing
+        let original = NavigationData::try_from_arinc424(
+            br#"
+SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409
+SEURP EDDHEDGRW05    010663     N53371100E009580180                          151                                           124362502
+"#,
+        )
+        .expect("ARINC 424 should parse");
+        assert_eq!(original.errors().len(), 1);
+
+        // writing a partition again replaces its errors
+        for _ in 0..2 {
+            original
+                .try_into_sqlite(&mut conn)
+                .expect("write should succeed");
+        }
+        let loaded = NavigationData::try_from_sqlite(&mut conn).expect("read should succeed");
+        assert_eq!(loaded[0].errors(), original.errors());
+
+        remove_partition(&mut conn, original.partition_id()).expect("partition should be removed");
+        let errors: i64 = conn
+            .query_row("SELECT count(*) FROM errors", [], |row| row.get(0))
+            .expect("errors should be counted");
+        assert_eq!(errors, 0);
+    }
+
+    #[test]
     fn empty_database_returns_no_partitions() {
         let mut conn = Connection::open_in_memory().unwrap();
         let loaded = NavigationData::try_from_sqlite(&mut conn).expect("read should succeed");

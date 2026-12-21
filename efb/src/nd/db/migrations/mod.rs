@@ -23,9 +23,10 @@ const OPTIONAL_RUNWAY_DATA: &str = include_str!("V002__Optional_runway_data.sql"
 const TERRITORY_LETTERS: &str = include_str!("V003__Territory_letters.sql");
 const ALERT_AREAS: &str = include_str!("V004__Alert_areas.sql");
 const ANY_SOURCE_FORMAT: &str = include_str!("V005__Any_source_format.sql");
+const ERRORS: &str = include_str!("V006__Errors.sql");
 
 #[allow(unused)]
-pub(super) const SCHEMA_VERSION: u32 = 5;
+pub(super) const SCHEMA_VERSION: u32 = 6;
 
 /// Brings the database up to [`SCHEMA_VERSION`].
 ///
@@ -71,6 +72,7 @@ fn migrations() -> Migrations<'static> {
         M::up(TERRITORY_LETTERS),
         M::up(ALERT_AREAS),
         M::up(ANY_SOURCE_FORMAT).foreign_key_check(),
+        M::up(ERRORS),
     ])
 }
 

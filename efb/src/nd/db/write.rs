@@ -50,6 +50,7 @@ struct PreparedWrites<'t> {
     waypoint: Statement<'t>,
     airspace: Statement<'t>,
     airspace_vertex: Statement<'t>,
+    error: Statement<'t>,
 }
 
 impl<'t> PreparedWrites<'t> {
@@ -89,6 +90,7 @@ impl<'t> PreparedWrites<'t> {
                 "INSERT INTO airspace_vertices (airspace_id, ring, ordinal, lat, lon) \
                  VALUES (?1, ?2, ?3, ?4, ?5)",
             )?,
+            error: tx.prepare("INSERT INTO errors (partition_id, error) VALUES (?1, jsonb(?2))")?,
         })
     }
 }
@@ -125,6 +127,9 @@ fn write_one(stmts: &mut PreparedWrites<'_>, nd: &NavigationData) -> Result<()> 
             airspace,
         )?;
     }
+    for error in &nd.errors {
+        write_error(&mut stmts.error, &partition_id, error)?;
+    }
 
     Ok(())
 }
@@ -160,6 +165,12 @@ fn write_runway(stmt: &mut Statement<'_>, airport_id: i64, r: &Runway) -> Result
         vd_kind(&r.elev),
         vd_value(&r.elev),
     ])?;
+    Ok(())
+}
+
+fn write_error(stmt: &mut Statement<'_>, partition_id: &str, error: &Error) -> Result<()> {
+    let json = serde_json::to_string(error).map_err(|e| Error::Database(e.to_string()))?;
+    stmt.execute(params![partition_id, json])?;
     Ok(())
 }
 

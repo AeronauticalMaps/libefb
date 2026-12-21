@@ -48,6 +48,7 @@ pub(super) fn all_partitions(conn: &mut Connection) -> Result<Vec<NavigationData
         load_airports(conn, &partition_id_str, &mut builder)?;
         load_waypoints(conn, &partition_id_str, &mut builder)?;
         load_airspaces(conn, &partition_id_str, &mut builder)?;
+        load_errors(conn, &partition_id_str, &mut builder)?;
 
         out.push(builder.build());
     }
@@ -63,6 +64,26 @@ fn select_partitions(conn: &Connection) -> Result<Vec<(String, SourceFormat)>> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// Loads the errors that were collected when the partition was read.
+fn load_errors(
+    conn: &Connection,
+    partition_id: &str,
+    builder: &mut NavigationDataBuilder,
+) -> Result<()> {
+    let mut stmt =
+        conn.prepare("SELECT json(error) FROM errors WHERE partition_id = ?1 ORDER BY id")?;
+
+    let mut rows = stmt.query(params![partition_id])?;
+    while let Some(row) = rows.next()? {
+        let json: String = row.get(0)?;
+        let error: Error = serde_json::from_str(&json)
+            .map_err(|e| Error::Database(format!("invalid error {json:?}: {e}")))?;
+        builder.add_error(error);
+    }
+
+    Ok(())
 }
 
 fn load_airports(
