@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it occurred; the navigation data and the database keep the full
   error
 
+### Removed
+
+- The unused source name of a partition
+
 ### Fixed
 
 - The ICAO Code of ARINC 424 is no longer taken as location indicator
