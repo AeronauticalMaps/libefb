@@ -148,10 +148,7 @@ pub struct Measure<U> {
 impl<U> Measure<U> {
     /// Reads the measure `element` up to its end tag. Returns `None` if the
     /// element has no value.
-    fn read<R: BufRead>(
-        stream: &mut Stream<R>,
-        element: &BytesStart,
-    ) -> Result<Option<Self>, Error>
+    fn read<R: BufRead>(stream: &mut Stream<R>, element: &BytesStart) -> Result<Option<Self>, Error>
     where
         U: Code,
     {
@@ -165,8 +162,7 @@ impl<U> Measure<U> {
             .parse::<f64>()
             .map_err(|_| Error::InvalidRecord(format!("{text:?} is not a measure")))?;
 
-        let uom =
-            uom.ok_or_else(|| Error::InvalidRecord(format!("measure {value} has no uom")))?;
+        let uom = uom.ok_or_else(|| Error::InvalidRecord(format!("measure {value} has no uom")))?;
 
         Ok(Self { value, uom })
     }
@@ -226,7 +222,9 @@ impl Note {
             match stream.read_event_into(&mut buf)? {
                 Event::Start(element) => match element.local_name().as_ref() {
                     "purpose" => note.purpose = stream.read_optional_text(&element, code)?,
-                    "note" => note.translated_note.push(stream.read_text(&element, owned)?),
+                    "note" => note
+                        .translated_note
+                        .push(stream.read_text(&element, owned)?),
                     _ => {}
                 },
                 Event::End(element) if element.local_name().as_ref() == "annotation" => break,
@@ -300,9 +298,8 @@ pub(crate) fn read_feature<T: TimeSlice, R: BufRead>(
         }
     }
 
-    let identifier = identifier.ok_or_else(|| {
-        Error::InvalidRecord(format!("{} has no gml:identifier", T::FEATURE))
-    })?;
+    let identifier = identifier
+        .ok_or_else(|| Error::InvalidRecord(format!("{} has no gml:identifier", T::FEATURE)))?;
 
     if let Some(message) = record_error {
         return Err(Error::InvalidRecord(format!(
@@ -341,9 +338,8 @@ fn read_time_slice<T: TimeSlice, R: BufRead>(
         return Err(Error::InvalidRecord(message));
     }
 
-    time_slice.ok_or_else(|| {
-        Error::InvalidRecord(format!("timeSlice has no {}TimeSlice", T::FEATURE))
-    })
+    time_slice
+        .ok_or_else(|| Error::InvalidRecord(format!("timeSlice has no {}TimeSlice", T::FEATURE)))
 }
 
 /// Reads the properties of a feature's time slice up to its end tag.

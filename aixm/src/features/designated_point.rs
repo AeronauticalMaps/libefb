@@ -183,8 +183,8 @@ mod tests {
             "<aixm:name>EDDV NOVEMBER 1</aixm:name>",
             r#"<aixm:name xsi:nil="true" nilReason="unknown"/>"#,
         );
-        let name = read(&xml, "2026-10-29T00:00:00Z")
-            .map(|point| point.and_then(|(_, point)| point.name));
+        let name =
+            read(&xml, "2026-10-29T00:00:00Z").map(|point| point.and_then(|(_, point)| point.name));
         assert_eq!(name, Ok(None));
     }
 

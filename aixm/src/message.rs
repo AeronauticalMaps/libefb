@@ -314,7 +314,9 @@ fn read_root<R: BufRead>(
             Event::Start(_) => true,
             Event::Empty(_) => false,
             Event::Eof => {
-                return Err(Error::InvalidXml("document has no root element".to_string()))
+                return Err(Error::InvalidXml(
+                    "document has no root element".to_string(),
+                ))
             }
             _ => continue,
         };

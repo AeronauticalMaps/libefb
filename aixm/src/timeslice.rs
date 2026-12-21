@@ -45,9 +45,7 @@ impl TimeSliceMetadata {
                 self.is_baseline = stream.read_text(element, |text| Ok(text == "BASELINE"))?
             }
             "sequenceNumber" => self.sequence_number = Some(stream.read_text(element, number)?),
-            "correctionNumber" => {
-                self.correction_number = Some(stream.read_text(element, number)?)
-            }
+            "correctionNumber" => self.correction_number = Some(stream.read_text(element, number)?),
             _ => return Ok(false),
         }
 
@@ -93,8 +91,8 @@ impl ValidTime {
             }
         }
 
-        let begin = begin
-            .ok_or_else(|| Error::InvalidRecord(format!("{element} has no beginPosition")))?;
+        let begin =
+            begin.ok_or_else(|| Error::InvalidRecord(format!("{element} has no beginPosition")))?;
 
         Ok(Self { begin, end })
     }
@@ -186,7 +184,12 @@ mod tests {
             .with_timezone(&Utc)
     }
 
-    fn baseline(begin: &str, end: Option<&str>, sequence: u32, correction: u32) -> TimeSliceMetadata {
+    fn baseline(
+        begin: &str,
+        end: Option<&str>,
+        sequence: u32,
+        correction: u32,
+    ) -> TimeSliceMetadata {
         TimeSliceMetadata {
             valid_time: Some(ValidTime {
                 begin: time(begin),
@@ -242,8 +245,14 @@ mod tests {
             select_valid(
                 [
                     (not_baseline, "not baseline"),
-                    (baseline("2026-10-01T00:00:00Z", Some("2026-10-29T00:00:00Z"), 1, 0), "ended"),
-                    (baseline("2026-10-29T00:00:00Z", Some("2026-11-26T00:00:00Z"), 1, 0), "valid"),
+                    (
+                        baseline("2026-10-01T00:00:00Z", Some("2026-10-29T00:00:00Z"), 1, 0),
+                        "ended"
+                    ),
+                    (
+                        baseline("2026-10-29T00:00:00Z", Some("2026-11-26T00:00:00Z"), 1, 0),
+                        "valid"
+                    ),
                     (baseline("2026-11-26T00:00:00Z", None, 1, 0), "future"),
                 ],
                 date
@@ -255,7 +264,8 @@ mod tests {
     #[test]
     fn selects_highest_sequence_then_correction_number() {
         let date = time("2026-10-29T00:00:00Z");
-        let slice = |sequence, correction| baseline("2026-10-29T00:00:00Z", None, sequence, correction);
+        let slice =
+            |sequence, correction| baseline("2026-10-29T00:00:00Z", None, sequence, correction);
 
         assert_eq!(
             select_valid(

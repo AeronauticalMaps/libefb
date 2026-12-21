@@ -200,9 +200,9 @@ impl TimeSlice for RunwayCentrelinePoint {
                 stream.skip(element)?;
                 self.on_runway = Some(reference?);
             }
-            "associatedDeclaredDistance" => self
-                .associated_declared_distance
-                .push(RunwayDeclaredDistance::read_associated_declared_distance(stream)?),
+            "associatedDeclaredDistance" => self.associated_declared_distance.push(
+                RunwayDeclaredDistance::read_associated_declared_distance(stream)?,
+            ),
             _ => stream.skip(element)?,
         }
 

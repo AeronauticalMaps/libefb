@@ -16,9 +16,9 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
+use super::{Leg, LegFuel};
 use crate::fp::LegPerformance;
 use crate::measurements::{Duration, Length};
-use super::{Leg, LegFuel};
 
 #[derive(Copy, Clone, Eq, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]

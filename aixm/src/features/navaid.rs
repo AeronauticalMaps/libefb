@@ -64,8 +64,7 @@ impl NavaidComponent {
                 Event::Start(element) => match element.local_name().as_ref() {
                     "providesNavigableLocation" => {
                         let result = stream.read_text(&element, yes_no);
-                        provides_navigable_location =
-                            keep_record_error(result, &mut record_error)?;
+                        provides_navigable_location = keep_record_error(result, &mut record_error)?;
                     }
                     "theNavaidEquipment" => {
                         let result = Reference::from_element(&element);
@@ -298,7 +297,9 @@ fn yes_no(text: &str) -> Result<bool, Error> {
     match text {
         "YES" => Ok(true),
         "NO" => Ok(false),
-        _ => Err(Error::InvalidRecord(format!("{text:?} is neither YES nor NO"))),
+        _ => Err(Error::InvalidRecord(format!(
+            "{text:?} is neither YES nor NO"
+        ))),
     }
 }
 

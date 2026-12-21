@@ -56,7 +56,9 @@ pub(super) fn migrate(conn: &mut Connection) -> Result<()> {
     if foreign_keys_enabled == 1 {
         Ok(())
     } else {
-        Err(Error::Database("failed to enable SQLite foreign keys".into()))
+        Err(Error::Database(
+            "failed to enable SQLite foreign keys".into(),
+        ))
     }
 }
 

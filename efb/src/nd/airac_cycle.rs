@@ -208,8 +208,14 @@ mod tests {
             AiracCycle::new(25, 9).effective_date_near(date(2026, 11, 12)),
             Some(date(2025, 9, 4))
         );
-        assert_eq!(year_near(AiracCycle::new(0, 1), date(2099, 12, 1)), Some(2100));
-        assert_eq!(year_near(AiracCycle::new(99, 13), date(2100, 1, 15)), Some(2099));
+        assert_eq!(
+            year_near(AiracCycle::new(0, 1), date(2099, 12, 1)),
+            Some(2100)
+        );
+        assert_eq!(
+            year_near(AiracCycle::new(99, 13), date(2100, 1, 15)),
+            Some(2099)
+        );
     }
 
     #[test]
@@ -235,11 +241,23 @@ mod tests {
 
         assert_eq!(AiracCycle::from(date(2025, 9, 3)), AiracCycle::new(25, 8));
         assert_eq!(AiracCycle::from(date(2025, 9, 4)), AiracCycle::new(25, 9));
-        assert_eq!(AiracCycle::from(date(2026, 10, 29)), AiracCycle::new(26, 11));
-        assert_eq!(AiracCycle::from(date(2026, 11, 25)), AiracCycle::new(26, 11));
-        assert_eq!(AiracCycle::from(date(2026, 11, 26)), AiracCycle::new(26, 12));
+        assert_eq!(
+            AiracCycle::from(date(2026, 10, 29)),
+            AiracCycle::new(26, 11)
+        );
+        assert_eq!(
+            AiracCycle::from(date(2026, 11, 25)),
+            AiracCycle::new(26, 11)
+        );
+        assert_eq!(
+            AiracCycle::from(date(2026, 11, 26)),
+            AiracCycle::new(26, 12)
+        );
         assert_eq!(AiracCycle::from(date(2026, 1, 1)), AiracCycle::new(25, 13));
-        assert_eq!(AiracCycle::from(date(2020, 12, 31)), AiracCycle::new(20, 14));
+        assert_eq!(
+            AiracCycle::from(date(2020, 12, 31)),
+            AiracCycle::new(20, 14)
+        );
         assert_eq!(AiracCycle::from(date(1999, 12, 31)).year(), 99);
         assert_eq!(AiracCycle::from(date(2100, 6, 15)).year(), 0);
     }
