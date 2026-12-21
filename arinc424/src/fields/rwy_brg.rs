@@ -24,14 +24,23 @@ pub enum RwyBrg {
 impl FixedField<'_> for RwyBrg {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[3] {
             b'T' => {
-                let deg = parse_numeric!(3, u32, bytes[0..3])?;
+                let deg = parse_numeric!(
+                    3,
+                    u32,
+                    bytes[0..3],
+                    start)?;
                 Ok(Self::TrueNorth(deg))
             }
             _ => {
-                let deg = parse_numeric!(4, u32, bytes[0..4])? as f32 / 10.0;
+                let deg = parse_numeric!(
+                    4,
+                    u32,
+                    bytes[0..4],
+                    start)? as f32
+                    / 10.0;
                 Ok(Self::MagneticNorth(deg))
             }
         }
@@ -44,13 +53,13 @@ mod tests {
 
     #[test]
     fn parse_true_north() {
-        assert_eq!(RwyBrg::from_bytes(b"347T"), Ok(RwyBrg::TrueNorth(347)));
+        assert_eq!(RwyBrg::from_bytes(b"347T", 0), Ok(RwyBrg::TrueNorth(347)));
     }
 
     #[test]
     fn parse_magnetic_north() {
         assert_eq!(
-            RwyBrg::from_bytes(b"2302"),
+            RwyBrg::from_bytes(b"2302", 0),
             Ok(RwyBrg::MagneticNorth(230.2))
         );
     }

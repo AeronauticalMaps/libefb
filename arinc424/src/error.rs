@@ -13,11 +13,44 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use std::borrow::Cow;
 use std::error;
 use std::fmt;
+use std::ops::Range;
 
+/// An error that occurred while parsing a record or one of its fields.
+///
+/// The error points to the [`columns`](Error::columns) of the record at
+/// which the parsing failed: the invalid character, the first byte that is
+/// not a digit, or the invalid value. The columns are byte offsets into the
+/// record and count from 0.
+///
+/// # Examples
+///
+/// ```
+/// use arinc424::records::Airport;
+///
+/// // the latitude of EDDH starts with an X instead of N or S
+/// let data = b"SEURP EDDHEDA        0        N X53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
+/// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+/// let error = arpt.latitude.as_decimal().expect_err("latitude should be invalid");
+/// assert_eq!(error.columns, 32..33);
+/// assert_eq!(&data[error.columns], b"X");
+/// ```
+#[derive(Clone, Eq, PartialEq, Hash, Debug)]
+pub struct Error {
+    /// The columns of the record at which the error occurred.
+    pub columns: Range<usize>,
+    /// What went wrong.
+    pub kind: ErrorKind,
+}
+
+/// The kind of an [`Error`].
+///
+/// The field names and expectations are borrowed from the parser and only
+/// owned when an error is deserialized.
 #[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
-pub enum Error {
+pub enum ErrorKind {
     InvalidRecordLength {
         actual: usize,
     },
@@ -26,21 +59,52 @@ pub enum Error {
         actual: usize,
     },
     InvalidCharacter {
-        field: &'static str,
+        field: Cow<'static, str>,
         byte: u8,
-        expected: &'static str,
+        expected: Cow<'static, str>,
     },
     InvalidVariant {
-        field: &'static str,
+        field: Cow<'static, str>,
         bytes: Vec<u8>,
-        expected: &'static str,
+        expected: Cow<'static, str>,
     },
     NotANumber {
         bytes: Vec<u8>,
     },
 }
 
+impl ErrorKind {
+    /// Returns this kind as error at the `columns` of the record.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use arinc424::ErrorKind;
+    ///
+    /// let error = ErrorKind::NotANumber { bytes: b"1X3".to_vec() }.at(41..42);
+    /// assert_eq!(error.columns, 41..42);
+    /// ```
+    pub fn at(self, columns: Range<usize>) -> Error {
+        Error {
+            columns,
+            kind: self,
+        }
+    }
+}
+
 impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // the message counts the columns from 1, as ARINC 424 does
+        let Range { start, end } = self.columns;
+        match end - start {
+            0 => write!(f, "{}", self.kind),
+            1 => write!(f, "column {}: {}", start + 1, self.kind),
+            _ => write!(f, "columns {}-{end}: {}", start + 1, self.kind),
+        }
+    }
+}
+
+impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRecordLength { actual } => {

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.213 Controlled Airspace Type (ARSP TYPE)
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -31,7 +31,7 @@ pub enum ArspType {
 impl FixedField<'_> for ArspType {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::ClassC),
             b'C' => Ok(Self::ControlArea),
@@ -46,11 +46,12 @@ impl FixedField<'_> for ArspType {
             //       is NOT defined by ARINC 424!
             b'K' => Ok(Self::ControlArea),
 
-            byte => Err(Error::InvalidCharacter {
-                field: "Controlled Airspace Type",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Controlled Airspace Type".into(),
                 byte,
-                expected: "ARSP TYPE according to ARINC 424-23 5.213",
-            }),
+                expected: "ARSP TYPE according to ARINC 424-23 5.213".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

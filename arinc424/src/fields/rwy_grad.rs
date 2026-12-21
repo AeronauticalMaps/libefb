@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Alphanumeric, Error};
+use crate::{Alphanumeric, Error, ErrorKind};
 
 pub type RwyGrad<'a> = Alphanumeric<'a, 6>;
 
@@ -24,16 +24,18 @@ impl<'a> RwyGrad<'a> {
     ///
     /// Returns an error if the field can not be parsed as number.
     pub fn as_decimal(&self) -> Result<f32, Error> {
-        let slope = parse_numeric!(5, u32, self.0[1..])? as f32 / 1000.0;
+        let slope =
+            parse_numeric!(5, u32, self.bytes[1..], self.start + 1)? as f32 / 1000.0;
 
         match self.first() {
             b'+' => Ok(slope),
             b'-' => Ok(-slope),
-            byte => Err(Error::InvalidCharacter {
-                field: "Runway Gradient",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Runway Gradient".into(),
                 byte,
-                expected: "+ or -",
-            }),
+                expected: "+ or -".into(),
+            }
+            .at(self.start..self.start + 1)),
         }
     }
 }
@@ -47,7 +49,7 @@ mod tests {
     #[test]
     fn parse_upwward_gradient() {
         assert_eq!(
-            RwyGrad::from_bytes(b"+10000").and_then(|v| v.as_decimal()),
+            RwyGrad::from_bytes(b"+10000", 0).and_then(|v| v.as_decimal()),
             Ok(10.0)
         );
     }
@@ -55,7 +57,7 @@ mod tests {
     #[test]
     fn parse_downwward_gradient() {
         assert_eq!(
-            RwyGrad::from_bytes(b"-00450").and_then(|v| v.as_decimal()),
+            RwyGrad::from_bytes(b"-00450", 0).and_then(|v| v.as_decimal()),
             Ok(-0.45)
         );
     }

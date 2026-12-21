@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.133 Unit Indicator (UNIT IND)
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -25,15 +25,16 @@ pub enum UnitIndicator {
 impl FixedField<'_> for UnitIndicator {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'M' => Ok(Self::MeanSeaLevel),
             b'A' => Ok(Self::AboveGroundLevel),
-            byte => Err(crate::Error::InvalidCharacter {
-                field: "Unit Indicator",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Unit Indicator".into(),
                 byte,
-                expected: "M or A",
-            }),
+                expected: "M or A".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

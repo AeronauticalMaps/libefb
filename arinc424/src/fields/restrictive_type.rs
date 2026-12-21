@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.128 Restrictive Airspace Type
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -34,7 +34,7 @@ pub enum RestrictiveType {
 impl FixedField<'_> for RestrictiveType {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::Alert),
             b'C' => Ok(Self::Caution),
@@ -52,11 +52,12 @@ impl FixedField<'_> for RestrictiveType {
             //       is NOT defined by ARINC 424!
             b'G' => Ok(Self::Restricted),
 
-            byte => Err(Error::InvalidCharacter {
-                field: "Restrictive Airspace Type",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Restrictive Airspace Type".into(),
                 byte,
-                expected: "RESTRICTIVE TYPE according to ARINC 424-23 5.128",
-            }),
+                expected: "RESTRICTIVE TYPE according to ARINC 424-23 5.128".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

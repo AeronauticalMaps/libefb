@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 /// 5.340 Unmanned Aerial Vhicle (UAV) Only
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -22,15 +22,16 @@ pub struct UAV(bool);
 impl FixedField<'_> for UAV {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'Y' => Ok(Self(true)),
             b' ' => Ok(Self(false)),
-            byte => Err(Error::InvalidCharacter {
-                field: "UAV",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "UAV".into(),
                 byte,
-                expected: "Y or blank",
-            }),
+                expected: "Y or blank".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }

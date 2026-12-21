@@ -44,10 +44,10 @@ impl<'a> Cycle<'a> {
 impl<'a> FixedField<'a> for Cycle<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
         Ok(Self {
-            year: Numeric::from_bytes(&bytes[0..2])?,
-            cycle: Numeric::from_bytes(&bytes[2..4])?,
+            year: Numeric::from_bytes(&bytes[0..2], start)?,
+            cycle: Numeric::from_bytes(&bytes[2..4], start + 2)?,
         })
     }
 }

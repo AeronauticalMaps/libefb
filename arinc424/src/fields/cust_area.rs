@@ -35,7 +35,7 @@ pub enum CustArea<'a> {
 impl<'a> FixedField<'a> for CustArea<'a> {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
         Ok(match &bytes[0..3] {
             b"AFR" => Self::AFR,
             b"CAN" => Self::CAN,
@@ -49,7 +49,7 @@ impl<'a> FixedField<'a> for CustArea<'a> {
             b"USA" => Self::USA,
             b"PDR" => Self::PreferredRoute,
             b"   " => Self::Blank,
-            code => Self::Customer(Alphanumeric::from_bytes(code)?),
+            code => Self::Customer(Alphanumeric::from_bytes(code, start)?),
         })
     }
 }

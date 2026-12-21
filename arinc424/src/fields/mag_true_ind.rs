@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, ErrorKind, FixedField};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum MagTrueInd {
@@ -25,16 +25,17 @@ pub enum MagTrueInd {
 impl FixedField<'_> for MagTrueInd {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8]) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
         match bytes[0] {
             b'M' => Ok(Self::Magnetic),
             b'T' => Ok(Self::TrueNorth),
             b' ' => Ok(Self::Mixed),
-            byte => Err(Error::InvalidCharacter {
-                field: "Magnetic/True Indicator",
+            byte => Err(ErrorKind::InvalidCharacter {
+                field: "Magnetic/True Indicator".into(),
                 byte,
-                expected: "M, T or blank",
-            }),
+                expected: "M, T or blank".into(),
+            }
+            .at(start..start + Self::LENGTH)),
         }
     }
 }
