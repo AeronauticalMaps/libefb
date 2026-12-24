@@ -172,6 +172,7 @@ numeric_impl!(2 => as_u8: u8, as_u16: u16);
 numeric_impl!(3 => as_u8: u8, as_u16: u16);
 numeric_impl!(4 => as_u16: u16, as_u32: u32);
 numeric_impl!(5 => as_u32: u32);
+numeric_impl!(7 => as_u32: u32);
 
 impl<'a, const N: usize> Numeric<'a, N> {
     /// Returns `true` if the field contains only spaces.

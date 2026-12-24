@@ -15,12 +15,14 @@
 
 mod airport;
 mod controlled_airspace;
+mod header;
 mod restrictive_airspace;
 mod runway;
 mod waypoint;
 
 pub use airport::Airport;
 pub use controlled_airspace::ControlledAirspace;
+pub use header::{Header1, Header2};
 pub use restrictive_airspace::RestrictiveAirspace;
 pub use runway::Runway;
 pub use waypoint::Waypoint;
@@ -33,6 +35,8 @@ use crate::record::RECORD_LENGTH;
 pub enum RecordKind {
     Airport,
     ControlledAirspace,
+    /// 6.2 Header Record, with its number in the columns 4 and 5.
+    Header,
     RestrictiveAirspace,
     Waypoint,
     Runway,
@@ -145,6 +149,12 @@ impl<'a> Iterator for Records<'a> {
                         }
                     }
                 }
+                b'H' if self.data[self.pos..].starts_with(b"HDR") => {
+                    let record = &self.data[self.pos..self.pos + RECORD_LENGTH];
+                    trace!("parsed header record at byte offset {}", self.pos);
+                    self.pos += RECORD_LENGTH;
+                    return Some((RecordKind::Header, record));
+                }
                 b'\n' | b'\r' => {
                     self.pos += 1;
                 }
@@ -159,5 +169,29 @@ impl<'a> Iterator for Records<'a> {
         }
 
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // the T in the header's REPORT does not start a tailored record
+    const DATA: &'static [u8] = b"HDR05                                 REPORT DATA ERRORS TO FAA                 TEL 800 638 8972                                    \n\
+SUSAP KJFKK6AJFK     0     145YHN40382374W073464329W013000013         1800018000C    MNAR    JOHN F KENNEDY INTL           300671912\n";
+
+    #[test]
+    fn reads_record_after_header() {
+        let mut records = Records::new(DATA);
+
+        let (kind, bytes) = records.next().expect("header should be found");
+        assert!(matches!(kind, RecordKind::Header));
+        assert!(bytes.starts_with(b"HDR05"));
+
+        let (kind, bytes) = records.next().expect("airport should be found");
+        assert!(matches!(kind, RecordKind::Airport));
+        assert!(bytes.starts_with(b"SUSAP KJFK"));
+
+        assert!(records.next().is_none());
     }
 }

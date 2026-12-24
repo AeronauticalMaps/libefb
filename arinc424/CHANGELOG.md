@@ -10,12 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Serialize errors with the `serde` feature
+- Header records 1 and 2
 
 ### Changed
 
 - An error points to the columns of the record at which it occurred;
   its kind is the `ErrorKind`
 - A field is parsed with `from_bytes(bytes, start)` at its byte offset
+
+### Fixed
+
+- Read the first data record after a header record
 
 ## [0.4.1] - 2026-11-13
 

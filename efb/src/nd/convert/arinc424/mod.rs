@@ -41,6 +41,8 @@ impl NavigationData {
         for (kind, bytes) in arinc424::records::Records::new(data) {
             if let Err(e) = || -> Result<(), arinc424::Error> {
                 match kind {
+                    arinc424::records::RecordKind::Header => {}
+
                     arinc424::records::RecordKind::Waypoint => {
                         let record = arinc424::records::Waypoint::try_from(bytes)?;
                         let wp = Waypoint::try_from(record)?;
