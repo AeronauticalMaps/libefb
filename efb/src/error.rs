@@ -138,7 +138,7 @@ impl fmt::Display for Error {
             }
             Self::InvalidAixm(error) => write!(f, "invalid AIXM: {error}"),
             Self::UnexpectedString => write!(f, "unexpected string"),
-            Self::ImplausibleValue => write!(f, "value seams implausuble"),
+            Self::ImplausibleValue => write!(f, "value seems implausible"),
 
             Self::UnknownLocationIndicator(code) => write!(
                 f,
