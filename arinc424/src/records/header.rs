@@ -57,12 +57,26 @@ pub struct Header2<'a> {
     pub descriptive_text: Option<Alphanumeric<'a, 30>>,
 }
 
+/// 6.2.3 Additional Header Record
+///
+/// Any header record after Header Record 2. The specification allows these
+/// records but defines no fields for them, so everything after the header
+/// number is free text of the data supplier.
+#[derive(Record)]
+pub struct AdditionalHeader<'a> {
+    #[arinc424(skip(3))]
+    pub header_number: Numeric<'a, 2>,
+    /// Free text in the columns 6 to 132.
+    pub text: Option<Alphanumeric<'a, 127>>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const HEADER_1: &'static [u8] = b"HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A";
     const HEADER_2: &'static [u8] = b"HDR02                                 FEDERAL AVIATION ADMINISTRATION                                                               ";
+    const HEADER_5: &'static [u8] = b"HDR05                                 REPORT DATA ERRORS TO FAA                 TEL 800 638 8972                                    ";
 
     #[test]
     fn header_record_1() {
@@ -99,6 +113,17 @@ mod tests {
         assert_eq!(
             hdr.descriptive_text.map(|text| text.as_str()),
             Some("INISTRATION")
+        );
+    }
+
+    #[test]
+    fn additional_header_record() {
+        let hdr = AdditionalHeader::try_from(HEADER_5).expect("header should parse");
+
+        assert_eq!(hdr.header_number.as_u8(), Ok(5));
+        assert_eq!(
+            hdr.text.map(|text| text.as_str().trim_start()),
+            Some("REPORT DATA ERRORS TO FAA                 TEL 800 638 8972")
         );
     }
 }

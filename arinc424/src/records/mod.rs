@@ -22,7 +22,7 @@ mod waypoint;
 
 pub use airport::Airport;
 pub use controlled_airspace::ControlledAirspace;
-pub use header::{Header1, Header2};
+pub use header::{AdditionalHeader, Header1, Header2};
 pub use restrictive_airspace::RestrictiveAirspace;
 pub use runway::Runway;
 pub use waypoint::Waypoint;

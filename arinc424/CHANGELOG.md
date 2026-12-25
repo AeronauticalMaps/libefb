@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Serialize errors with the `serde` feature
-- Header records 1 and 2
+- Header records 1 and 2, and the additional header records
 
 ### Changed
 
