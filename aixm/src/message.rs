@@ -25,8 +25,8 @@ use crate::features::{
     read_feature, AirportHeliport, Airspace, DesignatedPoint, Navaid, NavaidEquipment, Reference,
     Runway, RunwayCentrelinePoint, RunwayDirection, TimeSlice,
 };
+use crate::metadata::{read_message_metadata, MessageMetadata};
 use crate::stream::Stream;
-use crate::timeslice::ValidTime;
 use crate::Error;
 
 /// The AIXM version a message is written in.
@@ -78,6 +78,7 @@ enum Feature {
 pub struct Message {
     version: Version,
     effective_date: NaiveDate,
+    metadata: MessageMetadata,
     features: HashMap<String, Feature>,
     errors: Vec<Error>,
 }
@@ -92,6 +93,11 @@ impl Message {
     /// begin of the temporal extent in the message metadata.
     pub fn effective_date(&self) -> NaiveDate {
         self.effective_date
+    }
+
+    /// Returns the metadata of the data set in the message, e.g. its title.
+    pub fn metadata(&self) -> &MessageMetadata {
+        &self.metadata
     }
 
     /// Returns the aerodromes and heliports of the message with their
@@ -240,6 +246,7 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
     let (version, has_children) = read_root(&mut stream, &mut buf)?;
 
     let mut effective_time = None;
+    let mut metadata = MessageMetadata::default();
     let mut features = HashMap::new();
     let mut errors = Vec::new();
 
@@ -248,7 +255,10 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
             buf.clear();
             match stream.read_event_into(&mut buf)? {
                 Event::Start(element) => match element.local_name().as_ref() {
-                    "messageMetadata" => effective_time = read_temporal_extent(&mut stream)?,
+                    "messageMetadata" => {
+                        (metadata, effective_time) =
+                            read_message_metadata(&mut stream, &mut errors)?
+                    }
                     "hasMember" => {
                         let date = effective_time.ok_or(Error::MissingTemporalExtent)?;
                         read_member(&mut stream, date, &mut features, &mut errors)?;
@@ -269,6 +279,7 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
     Ok(Message {
         version,
         effective_date: effective_time.date_naive(),
+        metadata,
         features,
         errors,
     })
@@ -329,33 +340,6 @@ fn read_root<R: BufRead>(
         return Version::from_message_namespace(namespace)
             .map(|version| (version, has_children))
             .ok_or_else(|| Error::UnknownVersion(namespace.to_string()));
-    }
-}
-
-/// Reads the `messageMetadata` up to its end tag and returns the begin of its
-/// temporal extent (`gmd:EX_TemporalExtent`).
-fn read_temporal_extent<R: BufRead>(
-    stream: &mut Stream<R>,
-) -> Result<Option<DateTime<Utc>>, Error> {
-    let mut buf = Vec::new();
-    let mut begin = None;
-
-    loop {
-        buf.clear();
-        match stream.read_event_into(&mut buf)? {
-            Event::Start(element) if element.local_name().as_ref() == "EX_TemporalExtent" => {
-                begin = Some(ValidTime::read(stream, "EX_TemporalExtent")?.begin());
-            }
-            Event::End(element) if element.local_name().as_ref() == "messageMetadata" => {
-                return Ok(begin)
-            }
-            Event::Eof => {
-                return Err(Error::InvalidXml(
-                    "messageMetadata is not closed".to_string(),
-                ))
-            }
-            _ => {}
-        }
     }
 }
 
@@ -430,11 +414,55 @@ mod tests {
     const METADATA: &str = r#"
         <aixm:messageMetadata>
             <gmd:MD_Metadata>
+                <gmd:fileIdentifier>
+                    <gco:CharacterString>ED-AIP-2026-10-29</gco:CharacterString>
+                </gmd:fileIdentifier>
                 <gmd:dateStamp>
                     <gco:DateTime>2026-09-30T01:46:10.846228843Z</gco:DateTime>
                 </gmd:dateStamp>
                 <gmd:identificationInfo>
                     <gmd:MD_DataIdentification>
+                        <gmd:citation>
+                            <gmd:CI_Citation>
+                                <gmd:title>
+                                    <gco:CharacterString>AIP Data Set</gco:CharacterString>
+                                </gmd:title>
+                                <gmd:date>
+                                    <gmd:CI_Date>
+                                        <gmd:date>
+                                            <gco:Date>2026-09-28</gco:Date>
+                                        </gmd:date>
+                                        <gmd:dateType>
+                                            <gmd:CI_DateTypeCode codeList="gmxCodelists.xml#CI_DateTypeCode" codeListValue="creation"/>
+                                        </gmd:dateType>
+                                    </gmd:CI_Date>
+                                </gmd:date>
+                                <gmd:date>
+                                    <gmd:CI_Date>
+                                        <gmd:date>
+                                            <gco:DateTime>2026-10-01T12:00:00Z</gco:DateTime>
+                                        </gmd:date>
+                                        <gmd:dateType>
+                                            <gmd:CI_DateTypeCode codeList="gmxCodelists.xml#CI_DateTypeCode" codeListValue="publication">publication</gmd:CI_DateTypeCode>
+                                        </gmd:dateType>
+                                    </gmd:CI_Date>
+                                </gmd:date>
+                                <gmd:edition>
+                                    <gco:CharacterString>1.0</gco:CharacterString>
+                                </gmd:edition>
+                            </gmd:CI_Citation>
+                        </gmd:citation>
+                        <gmd:descriptiveKeywords>
+                            <gmd:MD_Keywords>
+                                <gmd:thesaurusName>
+                                    <gmd:CI_Citation>
+                                        <gmd:title>
+                                            <gco:CharacterString>Thesaurus</gco:CharacterString>
+                                        </gmd:title>
+                                    </gmd:CI_Citation>
+                                </gmd:thesaurusName>
+                            </gmd:MD_Keywords>
+                        </gmd:descriptiveKeywords>
                         <gmd:extent>
                             <gmd:EX_Extent>
                                 <gmd:temporalElement>
@@ -543,6 +571,49 @@ mod tests {
             read_message(xml.as_bytes()).map(|message| message.effective_date()),
             Ok(NaiveDate::from_ymd_opt(2026, 10, 29).expect("test date should be valid"))
         );
+    }
+
+    #[test]
+    fn reads_metadata_of_data_set() {
+        let xml = message("http://www.aixm.aero/schema/5.2/message", METADATA);
+        let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+        assert_eq!(
+            message.metadata(),
+            &MessageMetadata {
+                title: Some("AIP Data Set".to_string()),
+                edition: Some("1.0".to_string()),
+                reference_date: NaiveDate::from_ymd_opt(2026, 10, 1),
+                file_identifier: Some("ED-AIP-2026-10-29".to_string()),
+                date_stamp: NaiveDate::from_ymd_opt(2026, 9, 30),
+                expiration_date: NaiveDate::from_ymd_opt(2026, 11, 26),
+            }
+        );
+        assert!(message.errors().is_empty());
+    }
+
+    #[test]
+    fn falls_back_to_first_date_without_publication_date() {
+        let metadata = METADATA.replace("publication", "revision");
+        let xml = message("http://www.aixm.aero/schema/5.1.1/message", &metadata);
+        let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+        assert_eq!(
+            message.metadata().reference_date,
+            NaiveDate::from_ymd_opt(2026, 9, 28)
+        );
+    }
+
+    #[test]
+    fn lists_incomplete_date_stamp_as_error() {
+        for date_stamp in ["2026", "2026-09", "2026-09-02:00"] {
+            let metadata = METADATA.replace("2026-09-30T01:46:10.846228843Z", date_stamp);
+            let xml = message("http://www.aixm.aero/schema/5.1.1/message", &metadata);
+            let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+            assert_eq!(message.metadata().date_stamp, None);
+            assert!(matches!(message.errors(), [Error::InvalidRecord(_)]));
+        }
     }
 
     #[test]

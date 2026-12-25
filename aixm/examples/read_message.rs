@@ -41,6 +41,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         message.effective_date(),
         message.errors().len()
     );
+    println!(
+        "{} edition {}",
+        text(message.metadata().title.as_ref()),
+        text(message.metadata().edition.as_ref())
+    );
 
     print_aerodromes(&message);
     print_runways(&message);
