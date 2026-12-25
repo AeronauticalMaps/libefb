@@ -101,6 +101,10 @@ impl ValidTime {
         self.begin
     }
 
+    pub(crate) fn end(&self) -> Option<DateTime<Utc>> {
+        self.end
+    }
+
     fn contains(&self, date: DateTime<Utc>) -> bool {
         self.begin <= date && self.end.is_none_or(|end| date < end)
     }

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lines, arcs and circles
 - All airspace types of AIXM 5.1.1
 - Activities of airspaces, e.g. parachute jumping
+- Metadata of a message, e.g. its title and expiration date
+- Contact of the organisation behind a data set to report data errors
 
 ## [0.1.0] - 2026-11-13
 

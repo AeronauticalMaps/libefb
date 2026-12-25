@@ -25,8 +25,8 @@ use crate::features::{
     read_feature, AirportHeliport, Airspace, DesignatedPoint, Navaid, NavaidEquipment, Reference,
     Runway, RunwayCentrelinePoint, RunwayDirection, TimeSlice,
 };
+use crate::metadata::{read_message_metadata, MessageMetadata};
 use crate::stream::Stream;
-use crate::timeslice::ValidTime;
 use crate::Error;
 
 /// The AIXM version a message is written in.
@@ -78,6 +78,7 @@ enum Feature {
 pub struct Message {
     version: Version,
     effective_date: NaiveDate,
+    metadata: MessageMetadata,
     features: HashMap<String, Feature>,
     errors: Vec<Error>,
 }
@@ -92,6 +93,11 @@ impl Message {
     /// begin of the temporal extent in the message metadata.
     pub fn effective_date(&self) -> NaiveDate {
         self.effective_date
+    }
+
+    /// Returns the metadata of the data set in the message, e.g. its title.
+    pub fn metadata(&self) -> &MessageMetadata {
+        &self.metadata
     }
 
     /// Returns the aerodromes and heliports of the message with their
@@ -240,6 +246,7 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
     let (version, has_children) = read_root(&mut stream, &mut buf)?;
 
     let mut effective_time = None;
+    let mut metadata = MessageMetadata::default();
     let mut features = HashMap::new();
     let mut errors = Vec::new();
 
@@ -248,7 +255,10 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
             buf.clear();
             match stream.read_event_into(&mut buf)? {
                 Event::Start(element) => match element.local_name().as_ref() {
-                    "messageMetadata" => effective_time = read_temporal_extent(&mut stream)?,
+                    "messageMetadata" => {
+                        (metadata, effective_time) =
+                            read_message_metadata(&mut stream, &mut errors)?
+                    }
                     "hasMember" => {
                         let date = effective_time.ok_or(Error::MissingTemporalExtent)?;
                         read_member(&mut stream, date, &mut features, &mut errors)?;
@@ -269,6 +279,7 @@ pub fn read_message<R: BufRead>(reader: R) -> Result<Message, Error> {
     Ok(Message {
         version,
         effective_date: effective_time.date_naive(),
+        metadata,
         features,
         errors,
     })
@@ -329,33 +340,6 @@ fn read_root<R: BufRead>(
         return Version::from_message_namespace(namespace)
             .map(|version| (version, has_children))
             .ok_or_else(|| Error::UnknownVersion(namespace.to_string()));
-    }
-}
-
-/// Reads the `messageMetadata` up to its end tag and returns the begin of its
-/// temporal extent (`gmd:EX_TemporalExtent`).
-fn read_temporal_extent<R: BufRead>(
-    stream: &mut Stream<R>,
-) -> Result<Option<DateTime<Utc>>, Error> {
-    let mut buf = Vec::new();
-    let mut begin = None;
-
-    loop {
-        buf.clear();
-        match stream.read_event_into(&mut buf)? {
-            Event::Start(element) if element.local_name().as_ref() == "EX_TemporalExtent" => {
-                begin = Some(ValidTime::read(stream, "EX_TemporalExtent")?.begin());
-            }
-            Event::End(element) if element.local_name().as_ref() == "messageMetadata" => {
-                return Ok(begin)
-            }
-            Event::Eof => {
-                return Err(Error::InvalidXml(
-                    "messageMetadata is not closed".to_string(),
-                ))
-            }
-            _ => {}
-        }
     }
 }
 
@@ -426,15 +410,138 @@ fn equipment(equipment: NavaidEquipment) -> Feature {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metadata::{Address, Organisation};
 
     const METADATA: &str = r#"
         <aixm:messageMetadata>
             <gmd:MD_Metadata>
+                <gmd:fileIdentifier>
+                    <gco:CharacterString>ED-AIP-2026-10-29</gco:CharacterString>
+                </gmd:fileIdentifier>
                 <gmd:dateStamp>
                     <gco:DateTime>2026-09-30T01:46:10.846228843Z</gco:DateTime>
                 </gmd:dateStamp>
                 <gmd:identificationInfo>
                     <gmd:MD_DataIdentification>
+                        <gmd:citation>
+                            <gmd:CI_Citation>
+                                <gmd:title>
+                                    <gco:CharacterString>AIP Data Set</gco:CharacterString>
+                                </gmd:title>
+                                <gmd:date>
+                                    <gmd:CI_Date>
+                                        <gmd:date>
+                                            <gco:Date>2026-09-28</gco:Date>
+                                        </gmd:date>
+                                        <gmd:dateType>
+                                            <gmd:CI_DateTypeCode codeList="gmxCodelists.xml#CI_DateTypeCode" codeListValue="creation"/>
+                                        </gmd:dateType>
+                                    </gmd:CI_Date>
+                                </gmd:date>
+                                <gmd:date>
+                                    <gmd:CI_Date>
+                                        <gmd:date>
+                                            <gco:DateTime>2026-10-01T12:00:00Z</gco:DateTime>
+                                        </gmd:date>
+                                        <gmd:dateType>
+                                            <gmd:CI_DateTypeCode codeList="gmxCodelists.xml#CI_DateTypeCode" codeListValue="publication">publication</gmd:CI_DateTypeCode>
+                                        </gmd:dateType>
+                                    </gmd:CI_Date>
+                                </gmd:date>
+                                <gmd:edition>
+                                    <gco:CharacterString>1.0</gco:CharacterString>
+                                </gmd:edition>
+                            </gmd:CI_Citation>
+                        </gmd:citation>
+                        <gmd:pointOfContact>
+                            <gmd:CI_ResponsibleParty>
+                                <gmd:individualName>
+                                    <gco:CharacterString>Jane Doe</gco:CharacterString>
+                                </gmd:individualName>
+                                <gmd:organisationName>
+                                    <gco:CharacterString>Data Owner</gco:CharacterString>
+                                </gmd:organisationName>
+                                <gmd:positionName>
+                                    <gco:CharacterString>AIS Officer</gco:CharacterString>
+                                </gmd:positionName>
+                                <gmd:role>
+                                    <gmd:CI_RoleCode codeList="gmxCodelists.xml#CI_RoleCode" codeListValue="owner"/>
+                                </gmd:role>
+                            </gmd:CI_ResponsibleParty>
+                        </gmd:pointOfContact>
+                        <gmd:pointOfContact>
+                            <gmd:CI_ResponsibleParty>
+                                <gmd:individualName>
+                                    <gco:CharacterString>John Doe</gco:CharacterString>
+                                </gmd:individualName>
+                                <gmd:organisationName>
+                                    <gco:CharacterString>Data Provider</gco:CharacterString>
+                                </gmd:organisationName>
+                                <gmd:positionName>
+                                    <gco:CharacterString>AIS Officer</gco:CharacterString>
+                                </gmd:positionName>
+                                <gmd:contactInfo>
+                                    <gmd:CI_Contact>
+                                        <gmd:phone>
+                                            <gmd:CI_Telephone>
+                                                <gmd:voice>
+                                                    <gco:CharacterString>+49 30 1234-0</gco:CharacterString>
+                                                </gmd:voice>
+                                                <gmd:voice>
+                                                    <gco:CharacterString>+49 30 1234-1</gco:CharacterString>
+                                                </gmd:voice>
+                                                <gmd:facsimile>
+                                                    <gco:CharacterString>+49 30 1234-9</gco:CharacterString>
+                                                </gmd:facsimile>
+                                            </gmd:CI_Telephone>
+                                        </gmd:phone>
+                                        <gmd:address>
+                                            <gmd:CI_Address>
+                                                <gmd:deliveryPoint>
+                                                    <gco:CharacterString>Musterstr. 1</gco:CharacterString>
+                                                </gmd:deliveryPoint>
+                                                <gmd:city>
+                                                    <gco:CharacterString>Berlin</gco:CharacterString>
+                                                </gmd:city>
+                                                <gmd:postalCode>
+                                                    <gco:CharacterString>10115</gco:CharacterString>
+                                                </gmd:postalCode>
+                                                <gmd:country>
+                                                    <gco:CharacterString>Germany</gco:CharacterString>
+                                                </gmd:country>
+                                                <gmd:electronicMailAddress>
+                                                    <gco:CharacterString>data@example.com</gco:CharacterString>
+                                                </gmd:electronicMailAddress>
+                                            </gmd:CI_Address>
+                                        </gmd:address>
+                                        <gmd:onlineResource>
+                                            <gmd:CI_OnlineResource>
+                                                <gmd:linkage>
+                                                    <gmd:URL>https://www.example.com</gmd:URL>
+                                                </gmd:linkage>
+                                                <gmd:name>
+                                                    <gco:CharacterString>Website</gco:CharacterString>
+                                                </gmd:name>
+                                            </gmd:CI_OnlineResource>
+                                        </gmd:onlineResource>
+                                    </gmd:CI_Contact>
+                                </gmd:contactInfo>
+                                <gmd:role>
+                                    <gmd:CI_RoleCode codeList="gmxCodelists.xml#CI_RoleCode" codeListValue="resourceProvider"/>
+                                </gmd:role>
+                            </gmd:CI_ResponsibleParty>
+                        </gmd:pointOfContact>
+                        <gmd:descriptiveKeywords>
+                            <gmd:MD_Keywords>
+                                <gmd:thesaurusName>
+                                    <gmd:CI_Citation>
+                                        <gmd:title>
+                                            <gco:CharacterString>Thesaurus</gco:CharacterString>
+                                        </gmd:title>
+                                    </gmd:CI_Citation>
+                                </gmd:thesaurusName>
+                            </gmd:MD_Keywords>
+                        </gmd:descriptiveKeywords>
                         <gmd:extent>
                             <gmd:EX_Extent>
                                 <gmd:temporalElement>
@@ -543,6 +650,77 @@ mod tests {
             read_message(xml.as_bytes()).map(|message| message.effective_date()),
             Ok(NaiveDate::from_ymd_opt(2026, 10, 29).expect("test date should be valid"))
         );
+    }
+
+    #[test]
+    fn reads_metadata_of_data_set() {
+        let xml = message("http://www.aixm.aero/schema/5.2/message", METADATA);
+        let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+        assert_eq!(
+            message.metadata(),
+            &MessageMetadata {
+                title: Some("AIP Data Set".to_string()),
+                edition: Some("1.0".to_string()),
+                reference_date: NaiveDate::from_ymd_opt(2026, 10, 1),
+                organisation: Some(Organisation {
+                    name: Some("Data Provider".to_string()),
+                    phone: vec!["+49 30 1234-0".to_string(), "+49 30 1234-1".to_string()],
+                    email: vec!["data@example.com".to_string()],
+                    address: Some(Address {
+                        delivery_point: vec!["Musterstr. 1".to_string()],
+                        city: Some("Berlin".to_string()),
+                        administrative_area: None,
+                        postal_code: Some("10115".to_string()),
+                        country: Some("Germany".to_string()),
+                    }),
+                    website: Some("https://www.example.com".to_string()),
+                }),
+                file_identifier: Some("ED-AIP-2026-10-29".to_string()),
+                date_stamp: NaiveDate::from_ymd_opt(2026, 9, 30),
+                expiration_date: NaiveDate::from_ymd_opt(2026, 11, 26),
+            }
+        );
+        assert!(message.errors().is_empty());
+    }
+
+    #[test]
+    fn falls_back_to_first_date_without_publication_date() {
+        let metadata = METADATA.replace("publication", "revision");
+        let xml = message("http://www.aixm.aero/schema/5.1.1/message", &metadata);
+        let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+        assert_eq!(
+            message.metadata().reference_date,
+            NaiveDate::from_ymd_opt(2026, 9, 28)
+        );
+    }
+
+    #[test]
+    fn falls_back_to_first_point_of_contact_without_provider() {
+        let metadata = METADATA.replace("resourceProvider", "distributor");
+        let xml = message("http://www.aixm.aero/schema/5.1.1/message", &metadata);
+        let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+        assert_eq!(
+            message.metadata().organisation,
+            Some(Organisation {
+                name: Some("Data Owner".to_string()),
+                ..Organisation::default()
+            })
+        );
+    }
+
+    #[test]
+    fn lists_incomplete_date_stamp_as_error() {
+        for date_stamp in ["2026", "2026-09", "2026-09-02:00"] {
+            let metadata = METADATA.replace("2026-09-30T01:46:10.846228843Z", date_stamp);
+            let xml = message("http://www.aixm.aero/schema/5.1.1/message", &metadata);
+            let message = read_message(xml.as_bytes()).expect("message should be readable");
+
+            assert_eq!(message.metadata().date_stamp, None);
+            assert!(matches!(message.errors(), [Error::InvalidRecord(_)]));
+        }
     }
 
     #[test]
