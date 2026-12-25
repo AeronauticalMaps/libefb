@@ -105,4 +105,4 @@ pub use features::{
     RunwayCentrelinePoint, RunwayDeclaredDistance, RunwayDirection, Surface, DME, NDB, TACAN, VOR,
 };
 pub use message::{peek_version, read_message, Message, Version};
-pub use metadata::MessageMetadata;
+pub use metadata::{Address, MessageMetadata, Organisation};

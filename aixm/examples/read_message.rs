@@ -25,7 +25,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::BufReader;
 
-use aixm::{DistanceVertical, Measure, Message, NavaidEquipment, Point};
+use aixm::{Address, DistanceVertical, Measure, Message, NavaidEquipment, Point};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let path = env::args().nth(1).ok_or("usage: read_message <file>")?;
@@ -41,11 +41,25 @@ fn main() -> Result<(), Box<dyn Error>> {
         message.effective_date(),
         message.errors().len()
     );
+
+    let metadata = message.metadata();
+    let organisation = metadata.organisation.as_ref();
     println!(
-        "{} edition {}",
-        text(message.metadata().title.as_ref()),
-        text(message.metadata().edition.as_ref())
+        "{} edition {} of {} by {}",
+        text(metadata.title.as_ref()),
+        text(metadata.edition.as_ref()),
+        code(metadata.reference_date.as_ref()),
+        text(organisation.and_then(|organisation| organisation.name.as_ref()))
     );
+    if let Some(organisation) = organisation {
+        println!(
+            "report data errors to {}, {}, {}, {}",
+            organisation.phone.join(" or "),
+            organisation.email.join(" or "),
+            text(organisation.website.as_ref()),
+            address(organisation.address.as_ref())
+        );
+    }
 
     print_aerodromes(&message);
     print_runways(&message);
@@ -184,6 +198,23 @@ fn print_airspaces(message: &Message) {
             volumes.join(", ")
         );
     }
+}
+
+fn address(address: Option<&Address>) -> String {
+    let Some(address) = address else {
+        return "-".to_string();
+    };
+
+    let lines: Vec<&str> = address
+        .delivery_point
+        .iter()
+        .chain(&address.postal_code)
+        .chain(&address.city)
+        .chain(&address.administrative_area)
+        .chain(&address.country)
+        .map(String::as_str)
+        .collect();
+    lines.join(", ")
 }
 
 fn limit(limit: Option<&DistanceVertical>) -> String {
