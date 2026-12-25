@@ -26,6 +26,14 @@ mod records;
 
 use airspace::AirspaceBuilder;
 
+/// Adds the text without its padding, unless it is blank.
+fn add_remark(builder: &mut NavigationDataBuilder, text: &str) {
+    let remark = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !remark.is_empty() {
+        builder.add_remark(remark);
+    }
+}
+
 impl NavigationData {
     /// Creates navigation data from an ARINC 424 string.
     pub fn try_from_arinc424(data: &[u8]) -> Result<Self, Error> {
@@ -36,12 +44,43 @@ impl NavigationData {
 
         let mut builder = NavigationData::builder();
         let mut airspace: Option<AirspaceBuilder> = None;
+        let mut cycle: Option<AiracCycle> = None;
+        let mut contact: Option<Contact> = None;
         let mut counts = (0u32, 0u32, 0u32, 0u32);
 
         for (kind, bytes) in arinc424::records::Records::new(data) {
             if let Err(e) = || -> Result<(), arinc424::Error> {
                 match kind {
-                    arinc424::records::RecordKind::Header => {}
+                    arinc424::records::RecordKind::Header => match &bytes[3..5] {
+                        b"01" => {
+                            let record = arinc424::records::Header1::try_from(bytes)?;
+                            let supplier = record.data_supplier_ident.as_str().trim_start();
+                            if !supplier.is_empty() {
+                                contact = Some(Contact {
+                                    name: Some(supplier.to_string()),
+                                    ..Default::default()
+                                });
+                            }
+                            cycle = Some(record.cycle_date.try_into()?);
+                        }
+                        b"02" => {
+                            let record = arinc424::records::Header2::try_from(bytes)?;
+                            // the text can run from one field into the next
+                            let text: String =
+                                [record.supplier_text_field, record.descriptive_text]
+                                    .iter()
+                                    .flatten()
+                                    .map(|field| field.as_raw_str())
+                                    .collect();
+                            add_remark(&mut builder, &text);
+                        }
+                        _ => {
+                            let record = arinc424::records::AdditionalHeader::try_from(bytes)?;
+                            if let Some(text) = record.text {
+                                add_remark(&mut builder, text.as_str());
+                            }
+                        }
+                    },
 
                     arinc424::records::RecordKind::Waypoint => {
                         let record = arinc424::records::Waypoint::try_from(bytes)?;
@@ -120,6 +159,8 @@ impl NavigationData {
         let nd = builder
             .with_source(data)
             .with_format(SourceFormat::A424)
+            .with_cycle(cycle)
+            .with_contact(contact)
             .build();
 
         debug!(

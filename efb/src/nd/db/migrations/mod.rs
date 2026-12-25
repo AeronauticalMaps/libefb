@@ -25,9 +25,10 @@ const ALERT_AREAS: &str = include_str!("V004__Alert_areas.sql");
 const ANY_SOURCE_FORMAT: &str = include_str!("V005__Any_source_format.sql");
 const ERRORS: &str = include_str!("V006__Errors.sql");
 const DROP_SOURCE_NAME: &str = include_str!("V007__Drop_source_name.sql");
+const METADATA: &str = include_str!("V008__Metadata.sql");
 
 #[allow(unused)]
-pub(super) const SCHEMA_VERSION: u32 = 7;
+pub(super) const SCHEMA_VERSION: u32 = 8;
 
 /// Brings the database up to [`SCHEMA_VERSION`].
 ///
@@ -75,6 +76,7 @@ fn migrations() -> Migrations<'static> {
         M::up(ANY_SOURCE_FORMAT).foreign_key_check(),
         M::up(ERRORS),
         M::up(DROP_SOURCE_NAME),
+        M::up(METADATA),
     ])
 }
 

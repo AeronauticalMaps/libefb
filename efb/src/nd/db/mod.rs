@@ -106,7 +106,9 @@ impl NavigationData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nd::{Airspace, AirspaceActivity, AirspaceType, Fix, SourceFormat};
+    use crate::nd::{
+        AiracCycle, Airspace, AirspaceActivity, AirspaceType, Contact, Fix, SourceFormat,
+    };
     use crate::VerticalDistance;
 
     const HAMBURG_A424: &[u8] = br#"
@@ -142,6 +144,64 @@ SEURP EDDHEDGRW23    0106632300 N53380900E009595876                          151
             }
             _ => panic!("expected airport"),
         }
+    }
+
+    #[test]
+    fn round_trip_preserves_cycle_of_metadata() {
+        let mut conn = Connection::open_in_memory().expect("memory database should open");
+
+        // the airport has the older cycle 2409
+        let original = NavigationData::try_from_arinc424(
+            br#"
+HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A
+SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409
+"#,
+        )
+        .expect("ARINC 424 should parse");
+        original
+            .try_into_sqlite(&mut conn)
+            .expect("write should succeed");
+
+        let loaded = NavigationData::try_from_sqlite(&mut conn).expect("read should succeed");
+        assert_eq!(loaded[0].cycle(), Some(&AiracCycle::new(25, 13)));
+    }
+
+    #[test]
+    fn round_trip_preserves_remarks() {
+        let mut conn = Connection::open_in_memory().expect("memory database should open");
+
+        let mut builder = NavigationData::builder().with_format(SourceFormat::A424);
+        builder.add_remark(String::from("REPORT DATA ERRORS TO FAA TEL 800 638 8972"));
+        builder
+            .build()
+            .try_into_sqlite(&mut conn)
+            .expect("write should succeed");
+
+        let loaded = NavigationData::try_from_sqlite(&mut conn).expect("read should succeed");
+        assert_eq!(
+            loaded[0].remarks(),
+            ["REPORT DATA ERRORS TO FAA TEL 800 638 8972"]
+        );
+    }
+
+    #[test]
+    fn round_trip_preserves_contact() {
+        let mut conn = Connection::open_in_memory().expect("memory database should open");
+
+        let contact = Contact {
+            name: Some(String::from("DONLON CIVIL AVIATION ADMINISTRATION")),
+            phone: vec![String::from("0123 697 3434")],
+            ..Default::default()
+        };
+        NavigationData::builder()
+            .with_format(SourceFormat::Aixm)
+            .with_contact(Some(contact.clone()))
+            .build()
+            .try_into_sqlite(&mut conn)
+            .expect("write should succeed");
+
+        let loaded = NavigationData::try_from_sqlite(&mut conn).expect("read should succeed");
+        assert_eq!(loaded[0].contact(), Some(&contact));
     }
 
     #[test]

@@ -27,7 +27,7 @@ use super::{interpolate_arc, interpolate_circle};
 use crate::error::Error;
 use crate::measurements::{Angle, Length, LengthUnit};
 use crate::nd::{
-    AiracCycle, Airport, Airspace, AirspaceActivity, AirspaceClassification, AirspaceType,
+    AiracCycle, Airport, Airspace, AirspaceActivity, AirspaceClassification, AirspaceType, Contact,
     LocationIndicator, NavigationData, Region, Runway, RunwaySurface, SourceFormat, Waypoint,
     WaypointUsage,
 };
@@ -39,6 +39,28 @@ const PHONETIC_ALPHABET: [&str; 26] = [
     "UNIFORM", "VICTOR", "WHISKEY", "XRAY", "YANKEE", "ZULU",
 ];
 
+impl From<&aixm::Organisation> for Contact {
+    fn from(organisation: &aixm::Organisation) -> Self {
+        let address = organisation.address.iter().flat_map(|address| {
+            address
+                .delivery_point
+                .iter()
+                .chain(&address.postal_code)
+                .chain(&address.city)
+                .chain(&address.administrative_area)
+                .chain(&address.country)
+        });
+
+        Self {
+            name: organisation.name.clone(),
+            phone: organisation.phone.clone(),
+            email: organisation.email.clone(),
+            address: address.cloned().collect(),
+            website: organisation.website.clone(),
+        }
+    }
+}
+
 impl NavigationData {
     /// Creates navigation data from AIXM 5.x messages.
     ///
@@ -46,7 +68,7 @@ impl NavigationData {
     /// feature of another message, e.g. a runway to its aerodrome. The
     /// features of each message are taken over as they are valid on the
     /// message's effective date, and the AIRAC cycle is the one effective on
-    /// that date. Aerodromes become airports with their ICAO location
+    /// the latest of these dates. Aerodromes become airports with their ICAO location
     /// indicator as ident, and runway directions become the runways of their
     /// aerodrome. Designated points that belong to an aerodrome become
     /// terminal waypoints of that aerodrome. Visual reporting points get an
@@ -205,9 +227,25 @@ impl NavigationData {
             // count them in the summary below.
         }
 
+        let cycle = messages
+            .iter()
+            .map(|message| message.effective_date())
+            .max()
+            .map(AiracCycle::from);
+
+        // a point of contact may name only a person, which gives an empty
+        // contact
+        let contact = messages
+            .iter()
+            .filter_map(|message| message.metadata().organisation.as_ref())
+            .map(Contact::from)
+            .find(|contact| *contact != Contact::default());
+
         let nd = builder
             .with_source(data)
             .with_format(SourceFormat::Aixm)
+            .with_cycle(cycle)
+            .with_contact(contact)
             .build();
 
         debug!(
@@ -1223,6 +1261,92 @@ mod tests {
     fn takes_cycle_from_effective_date() {
         let nd = navigation_data();
         assert_eq!(nd.cycle(), Some(&AiracCycle::new(26, 11)));
+    }
+
+    #[test]
+    fn takes_latest_effective_date_of_several_messages() {
+        let xml = message(&[CTR_EDDK.to_string()]);
+        let earlier = xml.replacen("2026-10-29", "2026-10-01", 1);
+        let nd = NavigationData::try_from_aixm(&[xml.as_bytes(), earlier.as_bytes()])
+            .expect("messages should be readable");
+
+        assert_eq!(nd.cycle(), Some(&AiracCycle::new(26, 11)));
+    }
+
+    #[test]
+    fn takes_contact_from_metadata() {
+        let without_contact = message(&[]);
+        let with_contact = without_contact.replacen(
+            "<aixm:messageMetadata>",
+            r#"<aixm:messageMetadata>
+                <gmd:MD_Metadata xmlns:gco="http://www.isotc211.org/2005/gco">
+                    <gmd:identificationInfo>
+                        <gmd:MD_DataIdentification>
+                            <gmd:pointOfContact>
+                                <gmd:CI_ResponsibleParty>
+                                    <gmd:organisationName>
+                                        <gco:CharacterString>DONLON CIVIL AVIATION ADMINISTRATION</gco:CharacterString>
+                                    </gmd:organisationName>
+                                    <gmd:contactInfo>
+                                        <gmd:CI_Contact>
+                                            <gmd:phone>
+                                                <gmd:CI_Telephone>
+                                                    <gmd:voice>
+                                                        <gco:CharacterString>0123 697 3434</gco:CharacterString>
+                                                    </gmd:voice>
+                                                </gmd:CI_Telephone>
+                                            </gmd:phone>
+                                            <gmd:address>
+                                                <gmd:CI_Address>
+                                                    <gmd:deliveryPoint>
+                                                        <gco:CharacterString>Government Square</gco:CharacterString>
+                                                    </gmd:deliveryPoint>
+                                                    <gmd:city>
+                                                        <gco:CharacterString>DONLON</gco:CharacterString>
+                                                    </gmd:city>
+                                                    <gmd:postalCode>
+                                                        <gco:CharacterString>1</gco:CharacterString>
+                                                    </gmd:postalCode>
+                                                    <gmd:country>
+                                                        <gco:CharacterString>REPUBLIC OF DONLON</gco:CharacterString>
+                                                    </gmd:country>
+                                                    <gmd:electronicMailAddress>
+                                                        <gco:CharacterString>admin@civilaviation.dl</gco:CharacterString>
+                                                    </gmd:electronicMailAddress>
+                                                </gmd:CI_Address>
+                                            </gmd:address>
+                                            <gmd:onlineResource>
+                                                <gmd:CI_OnlineResource>
+                                                    <gmd:linkage>
+                                                        <gmd:URL>www.civilaviation.dl</gmd:URL>
+                                                    </gmd:linkage>
+                                                </gmd:CI_OnlineResource>
+                                            </gmd:onlineResource>
+                                        </gmd:CI_Contact>
+                                    </gmd:contactInfo>
+                                </gmd:CI_ResponsibleParty>
+                            </gmd:pointOfContact>
+                        </gmd:MD_DataIdentification>
+                    </gmd:identificationInfo>
+                </gmd:MD_Metadata>"#,
+            1,
+        );
+        let nd =
+            NavigationData::try_from_aixm(&[without_contact.as_bytes(), with_contact.as_bytes()])
+                .expect("messages should be readable");
+
+        assert_eq!(
+            nd.contact(),
+            Some(&Contact {
+                name: Some(String::from("DONLON CIVIL AVIATION ADMINISTRATION")),
+                phone: vec![String::from("0123 697 3434")],
+                email: vec![String::from("admin@civilaviation.dl")],
+                address: ["Government Square", "1", "DONLON", "REPUBLIC OF DONLON"]
+                    .map(String::from)
+                    .to_vec(),
+                website: Some(String::from("www.civilaviation.dl")),
+            })
+        );
     }
 
     const CTR_EDDK: &str = r#"

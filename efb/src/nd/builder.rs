@@ -34,6 +34,8 @@ pub struct NavigationDataBuilder {
     partition_id: u64,
     source_format: Option<SourceFormat>,
     errors: Vec<Error>,
+    remarks: Vec<String>,
+    contact: Option<Contact>,
 }
 
 macro_rules! add_navaid {
@@ -43,7 +45,7 @@ macro_rules! add_navaid {
         }
 
         if let Some(c) = $t.cycle {
-            $self.cycle = Some($self.cycle.map_or(c, |cycle| cycle.min(c)));
+            $self.cycle = Some($self.cycle.map_or(c, |cycle| cycle.max(c)));
         }
     };
 }
@@ -83,6 +85,8 @@ impl NavigationDataBuilder {
             source_format: self.source_format,
             partitions: HashMap::new(),
             errors: self.errors,
+            remarks: self.remarks,
+            contact: self.contact,
         }
     }
 
@@ -124,6 +128,11 @@ impl NavigationDataBuilder {
         self.errors.push(e.into());
     }
 
+    /// Adds a remark of the data supplier.
+    pub fn add_remark(&mut self, remark: String) {
+        self.remarks.push(remark);
+    }
+
     pub fn with_source<T>(mut self, data: &T) -> Self
     where
         T: Hash + ?Sized,
@@ -136,6 +145,19 @@ impl NavigationDataBuilder {
 
     pub fn with_format(mut self, fmt: SourceFormat) -> Self {
         self.source_format = Some(fmt);
+        self
+    }
+
+    /// Sets the cycle from the metadata of the source, in place of the latest
+    /// cycle of the navaids added so far. `None` keeps that cycle.
+    pub fn with_cycle(mut self, cycle: Option<AiracCycle>) -> Self {
+        self.cycle = cycle.or(self.cycle);
+        self
+    }
+
+    /// Sets the contact of the data supplier.
+    pub fn with_contact(mut self, contact: Option<Contact>) -> Self {
+        self.contact = contact;
         self
     }
 

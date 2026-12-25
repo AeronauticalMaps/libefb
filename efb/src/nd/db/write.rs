@@ -57,8 +57,8 @@ impl<'t> PreparedWrites<'t> {
     fn new(tx: &'t Transaction<'_>) -> Result<Self> {
         Ok(Self {
             partition: tx.prepare(
-                "INSERT OR REPLACE INTO partitions (id, source_format, airac_cycle) \
-                 VALUES (?1, ?2, ?3)",
+                "INSERT OR REPLACE INTO partitions (id, source_format, airac_cycle, remarks, contact) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
             )?,
             airport: tx.prepare(
                 "INSERT OR REPLACE INTO airports \
@@ -102,9 +102,22 @@ fn write_one(stmts: &mut PreparedWrites<'_>, nd: &NavigationData) -> Result<()> 
 
     let partition_id = nd.partition_id.to_string();
 
-    stmts
-        .partition
-        .execute(params![&partition_id, source_format, nd.cycle.as_ref(),])?;
+    let remarks = serde_json::to_string(&nd.remarks)
+        .map_err(|e| Error::Database(format!("cannot serialize remarks: {e}")))?;
+    let contact = nd
+        .contact
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| Error::Database(format!("cannot serialize contact: {e}")))?;
+
+    stmts.partition.execute(params![
+        &partition_id,
+        source_format,
+        nd.cycle.as_ref(),
+        remarks,
+        contact,
+    ])?;
 
     for airport in &nd.airports {
         let airport_id = write_airport(&mut stmts.airport, &partition_id, airport)?;

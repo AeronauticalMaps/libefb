@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The database stores the errors of the navigation data
 - Check if navigation data is empty
 - Display the source format
+- Contact and remarks of the data supplier in the navigation data
 
 ### Changed
 
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An ARINC 424 error points to the columns of the record at which
   it occurred; the navigation data and the database keep the full
   error
+- Read AIRAC cycle from navigation data metadata
 
 ### Removed
 

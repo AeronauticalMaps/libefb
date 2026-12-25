@@ -40,6 +40,7 @@ mod convert;
 mod fix;
 mod index;
 mod location;
+mod metadata;
 mod navaid;
 mod runway;
 mod waypoint;
@@ -52,6 +53,7 @@ pub use airport::Airport;
 pub use airspace::{Airspace, AirspaceActivity, AirspaceClassification, AirspaceType};
 pub use fix::Fix;
 pub use location::{LocationIndicator, TerritoryLetters};
+pub use metadata::Contact;
 pub use navaid::NavAid;
 pub use runway::*;
 pub use waypoint::*;
@@ -130,6 +132,8 @@ pub struct NavigationData {
     source_format: Option<SourceFormat>,
     partitions: HashMap<u64, NavigationData>,
     errors: Vec<Error>,
+    remarks: Vec<String>,
+    contact: Option<Contact>,
 }
 
 impl NavigationData {
@@ -147,6 +151,10 @@ impl NavigationData {
         self.territories.as_slice()
     }
 
+    /// Returns the AIRAC cycle of the navigation data.
+    ///
+    /// The cycle is taken from the metadata of the source. If the source has
+    /// none, it is the latest cycle within the navaids.
     pub fn cycle(&self) -> Option<&AiracCycle> {
         self.cycle.as_ref()
     }
@@ -485,6 +493,17 @@ impl NavigationData {
         &self.errors
     }
 
+    /// Returns the remarks of the data supplier, e.g. where to report data
+    /// errors.
+    pub fn remarks(&self) -> &[String] {
+        &self.remarks
+    }
+
+    /// Returns the contact of the data supplier.
+    pub fn contact(&self) -> Option<&Contact> {
+        self.contact.as_ref()
+    }
+
     fn navaids(&self) -> impl Iterator<Item = NavAid> + '_ {
         self.airports()
             .map(|arpt| NavAid::Airport(Arc::clone(arpt)))
@@ -557,6 +576,62 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
 
     fn navigation_data() -> NavigationData {
         NavigationData::try_from_arinc424(RECORDS).expect("ARINC records should parse")
+    }
+
+    const HEADER: &str = "HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A";
+    const EDDH: &str = "SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       360320804";
+    const EDDB: &str = "SEURP EDDBEDA        0        N N52210733E013294581E003000156                   P    MWGE    BERLIN-BRANDENBURG            472082409";
+
+    #[test]
+    fn takes_cycle_from_header() {
+        let records = [HEADER, EDDH, EDDB].join("\n");
+        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+            .expect("ARINC records should parse");
+
+        assert!(nd.errors().is_empty());
+        assert_eq!(nd.cycle(), Some(&AiracCycle::new(25, 13)));
+    }
+
+    #[test]
+    fn takes_supplier_name_from_header() {
+        let nd = NavigationData::try_from_arinc424(HEADER.as_bytes())
+            .expect("ARINC records should parse");
+
+        assert_eq!(
+            nd.contact(),
+            Some(&Contact {
+                name: Some(String::from("U.S.A. DOT FAA")),
+                ..Default::default()
+            })
+        );
+    }
+
+    #[test]
+    fn takes_latest_cycle_of_records_without_header() {
+        let records = [EDDB, EDDH].join("\n");
+        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+            .expect("ARINC records should parse");
+
+        assert_eq!(nd.cycle(), Some(&AiracCycle::new(24, 9)));
+    }
+
+    #[test]
+    fn takes_remarks_from_header() {
+        let header_2 = "HDR02                                 FEDERAL AVIATION ADMINISTRATION                                                               ";
+        let blank_header = format!("{:<132}", "HDR03");
+        let header_5 = "HDR05                                 REPORT DATA ERRORS TO FAA                 TEL 800 638 8972                                    ";
+        let records = [HEADER, header_2, &blank_header, header_5, EDDH].join("\n");
+        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+            .expect("ARINC records should parse");
+
+        assert!(nd.errors().is_empty());
+        assert_eq!(
+            nd.remarks(),
+            [
+                "FEDERAL AVIATION ADMINISTRATION",
+                "REPORT DATA ERRORS TO FAA TEL 800 638 8972"
+            ]
+        );
     }
 
     #[test]

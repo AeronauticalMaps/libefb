@@ -416,7 +416,7 @@ mod tests {
         <aixm:messageMetadata>
             <gmd:MD_Metadata>
                 <gmd:fileIdentifier>
-                    <gco:CharacterString>ED-AIP-2026-10-29</gco:CharacterString>
+                    <gco:CharacterString>EA-AIP-2026-10-29</gco:CharacterString>
                 </gmd:fileIdentifier>
                 <gmd:dateStamp>
                     <gco:DateTime>2026-09-30T01:46:10.846228843Z</gco:DateTime>
@@ -426,7 +426,7 @@ mod tests {
                         <gmd:citation>
                             <gmd:CI_Citation>
                                 <gmd:title>
-                                    <gco:CharacterString>AIP Data Set</gco:CharacterString>
+                                    <gco:CharacterString>DONLON AIP data set</gco:CharacterString>
                                 </gmd:title>
                                 <gmd:date>
                                     <gmd:CI_Date>
@@ -455,11 +455,8 @@ mod tests {
                         </gmd:citation>
                         <gmd:pointOfContact>
                             <gmd:CI_ResponsibleParty>
-                                <gmd:individualName>
-                                    <gco:CharacterString>Jane Doe</gco:CharacterString>
-                                </gmd:individualName>
                                 <gmd:organisationName>
-                                    <gco:CharacterString>Data Owner</gco:CharacterString>
+                                    <gco:CharacterString>DONLON MINISTRY OF TRANSPORTATION</gco:CharacterString>
                                 </gmd:organisationName>
                                 <gmd:positionName>
                                     <gco:CharacterString>AIS Officer</gco:CharacterString>
@@ -471,11 +468,8 @@ mod tests {
                         </gmd:pointOfContact>
                         <gmd:pointOfContact>
                             <gmd:CI_ResponsibleParty>
-                                <gmd:individualName>
-                                    <gco:CharacterString>John Doe</gco:CharacterString>
-                                </gmd:individualName>
                                 <gmd:organisationName>
-                                    <gco:CharacterString>Data Provider</gco:CharacterString>
+                                    <gco:CharacterString>DONLON CIVIL AVIATION ADMINISTRATION</gco:CharacterString>
                                 </gmd:organisationName>
                                 <gmd:positionName>
                                     <gco:CharacterString>AIS Officer</gco:CharacterString>
@@ -485,39 +479,39 @@ mod tests {
                                         <gmd:phone>
                                             <gmd:CI_Telephone>
                                                 <gmd:voice>
-                                                    <gco:CharacterString>+49 30 1234-0</gco:CharacterString>
+                                                    <gco:CharacterString>0123 697 3434</gco:CharacterString>
                                                 </gmd:voice>
                                                 <gmd:voice>
-                                                    <gco:CharacterString>+49 30 1234-1</gco:CharacterString>
+                                                    <gco:CharacterString>0123 697 8989</gco:CharacterString>
                                                 </gmd:voice>
                                                 <gmd:facsimile>
-                                                    <gco:CharacterString>+49 30 1234-9</gco:CharacterString>
+                                                    <gco:CharacterString>0123 697 3445</gco:CharacterString>
                                                 </gmd:facsimile>
                                             </gmd:CI_Telephone>
                                         </gmd:phone>
                                         <gmd:address>
                                             <gmd:CI_Address>
                                                 <gmd:deliveryPoint>
-                                                    <gco:CharacterString>Musterstr. 1</gco:CharacterString>
+                                                    <gco:CharacterString>Government Square</gco:CharacterString>
                                                 </gmd:deliveryPoint>
                                                 <gmd:city>
-                                                    <gco:CharacterString>Berlin</gco:CharacterString>
+                                                    <gco:CharacterString>DONLON</gco:CharacterString>
                                                 </gmd:city>
                                                 <gmd:postalCode>
-                                                    <gco:CharacterString>10115</gco:CharacterString>
+                                                    <gco:CharacterString>1</gco:CharacterString>
                                                 </gmd:postalCode>
                                                 <gmd:country>
-                                                    <gco:CharacterString>Germany</gco:CharacterString>
+                                                    <gco:CharacterString>REPUBLIC OF DONLON</gco:CharacterString>
                                                 </gmd:country>
                                                 <gmd:electronicMailAddress>
-                                                    <gco:CharacterString>data@example.com</gco:CharacterString>
+                                                    <gco:CharacterString>admin@civilaviation.dl</gco:CharacterString>
                                                 </gmd:electronicMailAddress>
                                             </gmd:CI_Address>
                                         </gmd:address>
                                         <gmd:onlineResource>
                                             <gmd:CI_OnlineResource>
                                                 <gmd:linkage>
-                                                    <gmd:URL>https://www.example.com</gmd:URL>
+                                                    <gmd:URL>www.civilaviation.dl</gmd:URL>
                                                 </gmd:linkage>
                                                 <gmd:name>
                                                     <gco:CharacterString>Website</gco:CharacterString>
@@ -660,23 +654,23 @@ mod tests {
         assert_eq!(
             message.metadata(),
             &MessageMetadata {
-                title: Some("AIP Data Set".to_string()),
+                title: Some("DONLON AIP data set".to_string()),
                 edition: Some("1.0".to_string()),
                 reference_date: NaiveDate::from_ymd_opt(2026, 10, 1),
                 organisation: Some(Organisation {
-                    name: Some("Data Provider".to_string()),
-                    phone: vec!["+49 30 1234-0".to_string(), "+49 30 1234-1".to_string()],
-                    email: vec!["data@example.com".to_string()],
+                    name: Some("DONLON CIVIL AVIATION ADMINISTRATION".to_string()),
+                    phone: vec!["0123 697 3434".to_string(), "0123 697 8989".to_string()],
+                    email: vec!["admin@civilaviation.dl".to_string()],
                     address: Some(Address {
-                        delivery_point: vec!["Musterstr. 1".to_string()],
-                        city: Some("Berlin".to_string()),
+                        delivery_point: vec!["Government Square".to_string()],
+                        city: Some("DONLON".to_string()),
                         administrative_area: None,
-                        postal_code: Some("10115".to_string()),
-                        country: Some("Germany".to_string()),
+                        postal_code: Some("1".to_string()),
+                        country: Some("REPUBLIC OF DONLON".to_string()),
                     }),
-                    website: Some("https://www.example.com".to_string()),
+                    website: Some("www.civilaviation.dl".to_string()),
                 }),
-                file_identifier: Some("ED-AIP-2026-10-29".to_string()),
+                file_identifier: Some("EA-AIP-2026-10-29".to_string()),
                 date_stamp: NaiveDate::from_ymd_opt(2026, 9, 30),
                 expiration_date: NaiveDate::from_ymd_opt(2026, 11, 26),
             }
@@ -705,7 +699,7 @@ mod tests {
         assert_eq!(
             message.metadata().organisation,
             Some(Organisation {
-                name: Some("Data Owner".to_string()),
+                name: Some("DONLON MINISTRY OF TRANSPORTATION".to_string()),
                 ..Organisation::default()
             })
         );

@@ -22,9 +22,9 @@ use crate::core::MagneticVariation;
 use crate::error::{Error, Result};
 use crate::measurements::{Angle, Length};
 use crate::nd::{
-    AiracCycle, Airport, Airspace, AirspaceClassification, AirspaceType, LocationIndicator,
-    NavigationData, NavigationDataBuilder, Region, Runway, RunwaySurface, SourceFormat,
-    TerritoryLetters, Waypoint, WaypointUsage,
+    AiracCycle, Airport, Airspace, AirspaceClassification, AirspaceType, Contact,
+    LocationIndicator, NavigationData, NavigationDataBuilder, Region, Runway, RunwaySurface,
+    SourceFormat, TerritoryLetters, Waypoint, WaypointUsage,
 };
 
 use super::encoding::vd_from_row;
@@ -50,6 +50,8 @@ pub(super) fn all_partitions(conn: &mut Connection) -> Result<Vec<NavigationData
         load_airspaces(conn, &partition_id_str, &mut builder)?;
         load_errors(conn, &partition_id_str, &mut builder)?;
 
+        let builder = load_metadata(conn, &partition_id_str, builder)?;
+
         out.push(builder.build());
     }
 
@@ -64,6 +66,34 @@ fn select_partitions(conn: &Connection) -> Result<Vec<(String, SourceFormat)>> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// Loads the metadata, whose cycle takes the place of the navaids' cycle.
+fn load_metadata(
+    conn: &Connection,
+    partition_id: &str,
+    mut builder: NavigationDataBuilder,
+) -> Result<NavigationDataBuilder> {
+    let (cycle, remarks, contact): (Option<AiracCycle>, String, Option<String>) = conn.query_row(
+        "SELECT airac_cycle, remarks, contact FROM partitions WHERE id = ?1",
+        params![partition_id],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
+
+    let remarks: Vec<String> = serde_json::from_str(&remarks)
+        .map_err(|e| Error::Database(format!("invalid remarks {remarks:?}: {e}")))?;
+    for remark in remarks {
+        builder.add_remark(remark);
+    }
+
+    let contact: Option<Contact> = contact
+        .map(|json| {
+            serde_json::from_str(&json)
+                .map_err(|e| Error::Database(format!("invalid contact {json:?}: {e}")))
+        })
+        .transpose()?;
+
+    Ok(builder.with_cycle(cycle).with_contact(contact))
 }
 
 /// Loads the errors that were collected when the partition was read.
