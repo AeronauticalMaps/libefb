@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept the restrictive airspace type `L` only since ARINC 424-23 and `N`
   only after 424-17
 - Accept the controlled airspace types `U` and `V` only since ARINC 424-23
+- Accept the name format indicator `V` only since ARINC 424-23
 
 ## [0.4.1] - 2026-11-13
 
