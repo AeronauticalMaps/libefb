@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept the controlled airspace types `U` and `V` only since ARINC 424-23
 - Accept the name format indicator `V` only since ARINC 424-23
 - Accept the time codes `P` and `U` only after ARINC 424-17
+- Read the datums of ARINC 424 that were missing, by the version that
+  defines them
 
 ## [0.4.1] - 2026-11-13
 

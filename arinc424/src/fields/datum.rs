@@ -283,12 +283,72 @@ pub enum Datum {
     YAC,
     /// Zanderij
     ZAN,
+    /// European 1979
+    EUS,
+    /// Guam 1963
+    GUA,
+    /// Austria NS
+    ANS,
+    /// Nouvelle Triangulation de France
+    IGF,
+    /// Parametrop Zemp 1990
+    RPE,
+    /// Portuguese Datum 1973
+    PRD,
+    /// Lemuta
+    LEM,
+    /// Manira
+    MAQ,
+    /// Marcus Astro 1961
+    MCS,
+    /// Marcus Astro 1965
+    MAX,
+    /// Masira Island Astro 1958
+    MAZ,
+    /// Mercury
+    MET,
+    /// Modified Mercury
+    MOT,
+    /// Mozambique
+    MOZ,
+    /// Nikolskoe Astro 1929
+    NIL,
+    /// NMA/S39 Wilkes Station
+    NMW,
+    /// North Astro 1947
+    NOT,
+    /// Paga Hill 1939
+    PAH,
+    /// Pete Astro 1969
+    PET,
+    /// Pico de Sao Tome
+    PST,
+    /// Pico Norte
+    PIC,
+    /// Ponape Astro 1962
+    PON,
+    /// Port Lockroy
+    POR,
+    /// Pronto Socorro
+    PRS,
+    /// Pulkovo 1932 System
+    PKO,
+    /// Reykjavik
+    REY,
+    /// Spitzbergen
+    SPZ,
+    /// Table Hill
+    TAH,
+    /// Taongi Astro 1952
+    TAO,
+    /// Tsingtao Observatory
+    TSO,
 }
 
 impl<'a> FixedField<'a> for Datum {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &[u8], start: usize, _version: Version) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize, version: Version) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"ADI" => Ok(Self::ADI),
             b"AFG" => Ok(Self::AFG),
@@ -423,12 +483,56 @@ impl<'a> FixedField<'a> for Datum {
             b"WGE" => Ok(Self::WGE),
             b"YAC" => Ok(Self::YAC),
             b"ZAN" => Ok(Self::ZAN),
+            b"EUS" => Ok(Self::EUS),
+            b"GUA" => Ok(Self::GUA),
+            b"ANS" if version > Version::V17 => Ok(Self::ANS),
+            b"IGF" if version > Version::V17 => Ok(Self::IGF),
+            b"RPE" if version > Version::V17 => Ok(Self::RPE),
+            b"PRD" if version > Version::V17 => Ok(Self::PRD),
+            b"LEM" if version < Version::V23 => Ok(Self::LEM),
+            b"MAQ" if version < Version::V23 => Ok(Self::MAQ),
+            b"MCS" if version < Version::V23 => Ok(Self::MCS),
+            b"MAX" if version < Version::V23 => Ok(Self::MAX),
+            b"MAZ" if version < Version::V23 => Ok(Self::MAZ),
+            b"MET" if version < Version::V23 => Ok(Self::MET),
+            b"MOT" if version < Version::V23 => Ok(Self::MOT),
+            b"MOZ" if version < Version::V23 => Ok(Self::MOZ),
+            b"NIL" if version < Version::V23 => Ok(Self::NIL),
+            b"NMW" if version < Version::V23 => Ok(Self::NMW),
+            b"NOT" if version < Version::V23 => Ok(Self::NOT),
+            b"PAH" if version < Version::V23 => Ok(Self::PAH),
+            b"PET" if version < Version::V23 => Ok(Self::PET),
+            b"PST" if version < Version::V23 => Ok(Self::PST),
+            b"PIC" if version < Version::V23 => Ok(Self::PIC),
+            b"PON" if version < Version::V23 => Ok(Self::PON),
+            b"POR" if version < Version::V23 => Ok(Self::POR),
+            b"PRS" if version < Version::V23 => Ok(Self::PRS),
+            b"PKO" if version < Version::V23 => Ok(Self::PKO),
+            b"REY" if version < Version::V23 => Ok(Self::REY),
+            b"SPZ" if version < Version::V23 => Ok(Self::SPZ),
+            b"TAH" if version < Version::V23 => Ok(Self::TAH),
+            b"TAO" if version < Version::V23 => Ok(Self::TAO),
+            b"TSO" if version < Version::V23 => Ok(Self::TSO),
             _ => Err(ErrorKind::InvalidVariant {
                 field: "Datum".into(),
                 bytes: Vec::from(bytes),
-                expected: "datum according to ARINC 424-17 attachment 2".into(),
+                expected: "datum according to ARINC 424 attachment 2".into(),
             }
             .at(start..start + Self::LENGTH)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_datum_by_version() {
+        assert_eq!(Datum::from_bytes(b"REY", 0, Version::V17), Ok(Datum::REY));
+        assert!(Datum::from_bytes(b"REY", 0, Version::V23).is_err());
+
+        assert_eq!(Datum::from_bytes(b"RPE", 0, Version::V23), Ok(Datum::RPE));
+        assert!(Datum::from_bytes(b"RPE", 0, Version::V17).is_err());
     }
 }
