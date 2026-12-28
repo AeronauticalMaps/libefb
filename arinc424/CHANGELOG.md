@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Version` of the specification that a record is written in: ARINC
   424-17, 424-18 or 424-23
 - RNAV usage of a waypoint, which is part of the record before ARINC 424-23
+- VFR checkpoint flag of an airport and a waypoint since ARINC 424-23
 
 ### Changed
 

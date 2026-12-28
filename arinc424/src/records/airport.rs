@@ -36,6 +36,8 @@ pub struct Airport<'a> {
     #[arinc424(field = 86)]
     pub mag_true_ind: MagTrueInd,
     pub datum: Datum,
+    #[arinc424(since = V23)]
+    pub vfr_checkpoint: Option<VFRCheckpoint>,
     #[arinc424(field = 94)]
     pub airport_name: NameField<'a>,
     #[arinc424(field = 124)]
@@ -74,5 +76,19 @@ mod tests {
         assert_eq!(arpt.frn.as_u32(), Ok(30067));
         assert_eq!(arpt.cycle.year(), Ok(19));
         assert_eq!(arpt.cycle.cycle(), Ok(12));
+    }
+
+    #[test]
+    fn reads_vfr_checkpoint_since_v23() {
+        let mut record = AIRPORT.to_vec();
+        record[89] = b'Y';
+
+        let arpt = Airport::try_from(RawRecord::v23(&record)).expect("airport should parse");
+        assert_eq!(arpt.vfr_checkpoint.map(bool::from), Some(true));
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let arpt = Airport::try_from(raw).expect("airport should parse");
+            assert_eq!(arpt.vfr_checkpoint, None);
+        }
     }
 }

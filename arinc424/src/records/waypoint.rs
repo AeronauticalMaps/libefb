@@ -42,6 +42,8 @@ pub struct Waypoint<'a> {
     pub longitude: Longitude<'a>,
     #[arinc424(skip(23))]
     pub mag_var: Option<MagVar>,
+    #[arinc424(since = V23)]
+    pub vfr_checkpoint: Option<VFRCheckpoint>,
     #[arinc424(field = 85)]
     pub datum: Datum,
     #[arinc424(field = 96)]
@@ -151,5 +153,19 @@ mod tests {
         let wp = Waypoint::try_from(RawRecord::v23(&record)).expect("waypoint should parse");
         assert_eq!(wp.rnav, None);
         assert_eq!(wp.waypoint_usage, WaypointUsage::HiLoAltitude);
+    }
+
+    #[test]
+    fn reads_vfr_checkpoint_since_v23() {
+        let mut record = EA_WAYPOINT.to_vec();
+        record[79] = b'Y';
+
+        let wp = Waypoint::try_from(RawRecord::v23(&record)).expect("waypoint should parse");
+        assert_eq!(wp.vfr_checkpoint.map(bool::from), Some(true));
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let wp = Waypoint::try_from(raw).expect("waypoint should parse");
+            assert_eq!(wp.vfr_checkpoint, None);
+        }
     }
 }

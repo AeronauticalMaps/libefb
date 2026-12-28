@@ -20,21 +20,39 @@
 //!
 //! # Example
 //!
-//! Deriving an implementation on an airport:
+//! Deriving an implementation on the waypoint record, of which the columns 1 to
+//! 87 are shown:
 //!
 //! ```ignore
 //! #[derive(Record)]
-//! pub struct Airport<'a> {
+//! pub struct Waypoint<'a> {
 //!     pub record_type: RecordType,
-//!     pub icao_code: IcaoCode<'a>,
-//!     #[arinc424(skip(5))]  // Skip 5 reserved bytes before this field
-//!     pub latitude: Latitude<'a>,
-//!     #[arinc424(field = 86)]  // Jump to absolute column 86
-//!     pub datum: Datum,
-//!     #[arinc424(since = V23)]  // Read only from ARINC 424-23 on, else `None`
-//!     pub vfr_checkpoint: Option<VfrCheckpoint>,
-//!     #[arinc424(until = V18)]  // Read only up to ARINC 424-18, else `None`
+//!     pub cust_area: CustArea<'a>,
+//!     pub sec_code: SecCode,
+//!     sub_code_6: Option<SubCode<'a>>,
+//!     pub regn_code: RegnCode<'a>,
+//!     icao_code_11: Option<IcaoCode<'a>>,
+//!     sub_code_13: Option<SubCode<'a>>,
+//!     pub fix_ident: FixIdent<'a>,
+//!     #[arinc424(field = 20)]   // Jump to column 20
+//!     icao_code_20: Option<IcaoCode<'a>>,
+//!     #[arinc424(field = 22)]
+//!     pub cont_nr: ContNr<'a>,
+//!     #[arinc424(skip(4))]      // Skip the 4 blank columns before this field
+//!     pub waypoint_type: WaypointType<'a>,
+//!     #[arinc424(until = V18)]  // Read up to ARINC 424-18, else `None`
 //!     pub rnav: Option<RNAV>,
+//!     pub waypoint_usage: WaypointUsage,
+//!     #[arinc424(skip(1))]
+//!     pub latitude: Latitude<'a>,
+//!     pub longitude: Longitude<'a>,
+//!     #[arinc424(skip(23))]
+//!     pub mag_var: Option<MagVar>,
+//!     #[arinc424(since = V23)]  // Read from ARINC 424-23 on, else `None`
+//!     pub vfr_checkpoint: Option<VFRCheckpoint>,
+//!     #[arinc424(field = 85)]
+//!     pub datum: Datum,
+//!     // ...
 //! }
 //! ```
 

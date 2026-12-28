@@ -40,6 +40,7 @@ mod source;
 mod time_cd;
 mod uav;
 mod unit_ind;
+mod vfr_checkpoint;
 mod waypoint_usage;
 
 pub use arc_dist_brg::{ArcBearing, ArcDistance};
@@ -67,6 +68,7 @@ pub use source::Source;
 pub use time_cd::TimeCode;
 pub use uav::UAV;
 pub use unit_ind::UnitIndicator;
+pub use vfr_checkpoint::VFRCheckpoint;
 pub use waypoint_usage::WaypointUsage;
 
 pub type ArptHeliIdent<'a> = Alphanumeric<'a, 4>;
