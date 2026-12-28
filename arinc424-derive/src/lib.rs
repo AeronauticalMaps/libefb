@@ -33,12 +33,14 @@
 //!     pub datum: Datum,
 //!     #[arinc424(since = V23)]  // Read only from ARINC 424-23 on, else `None`
 //!     pub vfr_checkpoint: Option<VfrCheckpoint>,
+//!     #[arinc424(until = V18)]  // Read only up to ARINC 424-18, else `None`
+//!     pub rnav: Option<RNAV>,
 //! }
 //! ```
 
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, Data, DeriveInput, Expr, ExprLit, Fields, Lit, Meta};
+use syn::{parse_macro_input, Data, DeriveInput, Expr, ExprLit, Fields, Lit, Meta, MetaNameValue};
 
 enum FieldAttribute {
     Skip(usize),
@@ -86,14 +88,22 @@ fn parse_field_attributes(field: &syn::Field) -> Option<FieldAttribute> {
     None
 }
 
-fn parse_since_attribute(field: &syn::Field) -> Option<Expr> {
+/// Returns the versions of `since = V23` or `until = V18` as range.
+fn parse_versions_attribute(field: &syn::Field) -> Option<proc_macro2::TokenStream> {
     field
         .attrs
         .iter()
         .filter(|attr| attr.path().is_ident("arinc424"))
         .find_map(|attr| match attr.parse_args::<Meta>() {
-            // Handle #[arinc424(since = V23)]
-            Ok(Meta::NameValue(nv)) if nv.path.is_ident("since") => Some(nv.value),
+            Ok(Meta::NameValue(MetaNameValue { path, value, .. })) => {
+                if path.is_ident("since") {
+                    Some(quote! { crate::Version::#value.. })
+                } else if path.is_ident("until") {
+                    Some(quote! { ..=crate::Version::#value })
+                } else {
+                    None
+                }
+            }
             _ => None,
         })
 }
@@ -135,8 +145,8 @@ pub fn derive_record(input: TokenStream) -> TokenStream {
             Some(FieldAttribute::Skip(n)) => quote! { fields.skip(#n) },
             None => quote! { fields },
         };
-        let next_field = match parse_since_attribute(field) {
-            Some(version) => quote! { next_since(crate::Version::#version) },
+        let next_field = match parse_versions_attribute(field) {
+            Some(versions) => quote! { next_in(#versions) },
             None => quote! { next() },
         };
 

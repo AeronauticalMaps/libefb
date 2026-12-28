@@ -13,6 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use std::ops::RangeBounds;
+
 use crate::{Error, ErrorKind, FixedField};
 
 /// The fixed length of an ARINC 424 record in bytes.
@@ -134,24 +136,25 @@ impl<'a> Fields<'a> {
         Ok(field)
     }
 
-    /// Reads the next field if the record's version defines it.
+    /// Reads the next field if the record's version is one of the `versions`
+    /// that define it.
     ///
-    /// Returns `None` for a version before `since` and skips the field's
-    /// columns without checking them.
+    /// Returns `None` for any other version and skips the field's columns
+    /// without checking them.
     ///
     /// # Errors
     ///
     /// Returns an error if parsing the field fails.
     #[inline]
-    pub fn next_since<F>(&mut self, since: Version) -> Result<Option<F>, Error>
+    pub fn next_in<F>(&mut self, versions: impl RangeBounds<Version>) -> Result<Option<F>, Error>
     where
         F: FixedField<'a>,
     {
-        if self.version < since {
+        if versions.contains(&self.version) {
+            self.next()
+        } else {
             self.skip(F::LENGTH);
             Ok(None)
-        } else {
-            self.next()
         }
     }
 

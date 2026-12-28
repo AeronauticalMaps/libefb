@@ -34,7 +34,8 @@ pub struct Waypoint<'a> {
     pub cont_nr: ContNr<'a>,
     #[arinc424(skip(4))]
     pub waypoint_type: WaypointType<'a>,
-    #[arinc424(skip(1))]
+    #[arinc424(until = V18)]
+    pub rnav: Option<RNAV>,
     pub waypoint_usage: WaypointUsage,
     #[arinc424(skip(1))]
     pub latitude: Latitude<'a>,
@@ -134,5 +135,21 @@ mod tests {
         assert_eq!(wp.frn.as_u32(), Ok(27086));
         assert_eq!(wp.cycle.year(), Ok(24));
         assert_eq!(wp.cycle.cycle(), Ok(7));
+    }
+
+    #[test]
+    fn reads_rnav_until_v18() {
+        let mut record = EA_WAYPOINT.to_vec();
+        record[29] = b'R';
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let wp = Waypoint::try_from(raw).expect("waypoint should parse");
+            assert_eq!(wp.rnav.map(bool::from), Some(true));
+            assert_eq!(wp.waypoint_usage, WaypointUsage::HiLoAltitude);
+        }
+
+        let wp = Waypoint::try_from(RawRecord::v23(&record)).expect("waypoint should parse");
+        assert_eq!(wp.rnav, None);
+        assert_eq!(wp.waypoint_usage, WaypointUsage::HiLoAltitude);
     }
 }
