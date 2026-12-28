@@ -31,7 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Read the first data record after a header record
 - Read the five characters long runway gradient of ARINC 424-17 and 424-18
-- Ignore the column of the UAV field before ARINC 424-23
+- Ignore the columns of the UAV field and the threshold source before ARINC
+  424-23
+- Accept `T` as source only since ARINC 424-23
 
 ## [0.4.1] - 2026-11-13
 

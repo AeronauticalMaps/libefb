@@ -25,17 +25,32 @@ pub enum Source {
 impl FixedField<'_> for Source {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8], start: usize, _version: Version) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize, version: Version) -> Result<Self, Error> {
         match bytes[0] {
             b'Y' => Ok(Self::GovernmentSources),
             b'N' | b' ' => Ok(Self::OtherSources),
-            b'T' => Ok(Self::BearingInTrue),
+            b'T' if version >= Version::V23 => Ok(Self::BearingInTrue),
             byte => Err(ErrorKind::InvalidCharacter {
                 field: "Source".into(),
                 byte,
-                expected: "Y, N or T".into(),
+                expected: "Y, N or, since ARINC 424-23, T".into(),
             }
             .at(start..start + Self::LENGTH)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_bearing_in_true_since_v23() {
+        assert_eq!(
+            Source::from_bytes(b"T", 0, Version::V23),
+            Ok(Source::BearingInTrue)
+        );
+        assert!(Source::from_bytes(b"T", 0, Version::V17).is_err());
+        assert!(Source::from_bytes(b"T", 0, Version::V18).is_err());
     }
 }
