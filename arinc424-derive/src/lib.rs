@@ -86,7 +86,7 @@ fn parse_field_attributes(field: &syn::Field) -> Option<FieldAttribute> {
 
 /// Derive macro for implementing the `Record` trait.
 ///
-/// Generates both the `Record` trait implementation and `TryFrom<&[u8]>` implementation.
+/// Generates both the `Record` trait implementation and `TryFrom<RawRecord>` implementation.
 #[proc_macro_derive(Record, attributes(arinc424))]
 pub fn derive_record(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -146,11 +146,11 @@ pub fn derive_record(input: TokenStream) -> TokenStream {
             }
         }
 
-        impl #impl_generics ::core::convert::TryFrom<&#lifetime [u8]> for #name #ty_generics #where_clause {
+        impl #impl_generics ::core::convert::TryFrom<crate::record::RawRecord<#lifetime>> for #name #ty_generics #where_clause {
             type Error = crate::Error;
 
-            fn try_from(bytes: &#lifetime [u8]) -> Result<Self, crate::Error> {
-                <Self as crate::record::Record>::from_bytes(bytes)
+            fn try_from(raw: crate::record::RawRecord<#lifetime>) -> Result<Self, crate::Error> {
+                <Self as crate::record::Record>::from_raw(raw)
             }
         }
     };

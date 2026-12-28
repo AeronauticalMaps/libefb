@@ -46,12 +46,13 @@ pub struct Airport<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const AIRPORT: &'static [u8] = b"SUSAP KJFKK6AJFK     0     145YHN40382374W073464329W013000013         1800018000C    MNAR    JOHN F KENNEDY INTL           300671912";
 
     #[test]
     fn airport_record() {
-        let arpt = Airport::try_from(AIRPORT).expect("airport should parse");
+        let arpt = Airport::try_from(RawRecord::v18(AIRPORT)).expect("airport should parse");
 
         assert_eq!(arpt.record_type, RecordType::Standard);
         assert_eq!(arpt.cust_area, CustArea::USA);

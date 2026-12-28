@@ -77,26 +77,29 @@ impl<'a> Longitude<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::FixedField;
+    use crate::{FixedField, Version};
 
     use super::*;
 
     #[test]
     fn parses_latitude() {
-        let lat = Latitude::from_bytes(b"N40394857", 0).expect("latitude should parse");
+        let lat =
+            Latitude::from_bytes(b"N40394857", 0, Version::V23).expect("latitude should parse");
         assert_eq!(lat.as_decimal(), Ok(40.663491666666665));
     }
 
     #[test]
     fn parses_longitude() {
-        let long = Longitude::from_bytes(b"W0741444230", 0).expect("longitude should parse");
+        let long =
+            Longitude::from_bytes(b"W0741444230", 0, Version::V23).expect("longitude should parse");
         assert_eq!(long.as_decimal(), Ok(-74.24561944444444));
     }
 
     #[test]
     fn points_to_column_of_invalid_digit() {
         // the latitude of an airport record starts at column 33
-        let lat = Latitude::from_bytes(b"N53X74900", 32).expect("latitude should parse");
+        let lat =
+            Latitude::from_bytes(b"N53X74900", 32, Version::V23).expect("latitude should parse");
         let error = lat.as_decimal().expect_err("latitude should be invalid");
         assert_eq!(error.columns, 35..36);
     }

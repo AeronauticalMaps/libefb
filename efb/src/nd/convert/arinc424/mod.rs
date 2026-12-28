@@ -48,12 +48,12 @@ impl NavigationData {
         let mut contact: Option<Contact> = None;
         let mut counts = (0u32, 0u32, 0u32, 0u32);
 
-        for (kind, bytes) in arinc424::records::Records::new(data) {
+        for (kind, raw) in arinc424::records::Records::new(data, arinc424::Version::V23) {
             if let Err(e) = || -> Result<(), arinc424::Error> {
                 match kind {
-                    arinc424::records::RecordKind::Header => match &bytes[3..5] {
+                    arinc424::records::RecordKind::Header => match &raw.bytes()[3..5] {
                         b"01" => {
-                            let record = arinc424::records::Header1::try_from(bytes)?;
+                            let record = arinc424::records::Header1::try_from(raw)?;
                             let supplier = record.data_supplier_ident.as_str().trim_start();
                             if !supplier.is_empty() {
                                 contact = Some(Contact {
@@ -64,7 +64,7 @@ impl NavigationData {
                             cycle = Some(record.cycle_date.try_into()?);
                         }
                         b"02" => {
-                            let record = arinc424::records::Header2::try_from(bytes)?;
+                            let record = arinc424::records::Header2::try_from(raw)?;
                             // the text can run from one field into the next
                             let text: String =
                                 [record.supplier_text_field, record.descriptive_text]
@@ -75,7 +75,7 @@ impl NavigationData {
                             add_remark(&mut builder, &text);
                         }
                         _ => {
-                            let record = arinc424::records::AdditionalHeader::try_from(bytes)?;
+                            let record = arinc424::records::AdditionalHeader::try_from(raw)?;
                             if let Some(text) = record.text {
                                 add_remark(&mut builder, text.as_str());
                             }
@@ -83,7 +83,7 @@ impl NavigationData {
                     },
 
                     arinc424::records::RecordKind::Waypoint => {
-                        let record = arinc424::records::Waypoint::try_from(bytes)?;
+                        let record = arinc424::records::Waypoint::try_from(raw)?;
                         let wp = Waypoint::try_from(record)?;
                         trace!("loaded waypoint {}", wp.fix_ident);
                         builder.add_waypoint(wp);
@@ -91,7 +91,7 @@ impl NavigationData {
                     }
 
                     arinc424::records::RecordKind::Airport => {
-                        let record = arinc424::records::Airport::try_from(bytes)?;
+                        let record = arinc424::records::Airport::try_from(raw)?;
                         let arpt = Airport::try_from(record)?;
                         trace!("loaded airport {}", arpt.icao_ident);
                         builder.add_airport(arpt);
@@ -99,7 +99,7 @@ impl NavigationData {
                     }
 
                     arinc424::records::RecordKind::Runway => {
-                        let record = arinc424::records::Runway::try_from(bytes)?;
+                        let record = arinc424::records::Runway::try_from(raw)?;
                         let ident = record.arpt_ident.to_string();
                         let rwy = Runway::try_from(record)?;
                         trace!("loaded runway {} at {}", rwy.designator, ident);
@@ -108,7 +108,7 @@ impl NavigationData {
                     }
 
                     arinc424::records::RecordKind::ControlledAirspace => {
-                        let record = arinc424::records::ControlledAirspace::try_from(bytes)?;
+                        let record = arinc424::records::ControlledAirspace::try_from(raw)?;
                         let return_to_origin = record.bdry_via.return_to_origin;
                         airspace
                             .get_or_insert_default()
@@ -127,7 +127,7 @@ impl NavigationData {
                     }
 
                     arinc424::records::RecordKind::RestrictiveAirspace => {
-                        let record = arinc424::records::RestrictiveAirspace::try_from(bytes)?;
+                        let record = arinc424::records::RestrictiveAirspace::try_from(raw)?;
                         let return_to_origin = record.bdry_via.return_to_origin;
                         airspace
                             .get_or_insert_default()
@@ -150,7 +150,7 @@ impl NavigationData {
             }() {
                 warn!("skip record: {}", e);
                 builder.add_error(Error::InvalidA424 {
-                    record: bytes.to_vec(),
+                    record: raw.bytes().to_vec(),
                     error: e,
                 });
             }

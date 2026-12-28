@@ -16,7 +16,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use crate::{Error, ErrorKind};
+use crate::{Error, ErrorKind, Version};
 
 /// A fixed-length field type.
 ///
@@ -28,13 +28,13 @@ pub trait FixedField<'a>: Sized {
     const LENGTH: usize;
 
     /// Parse this field from a byte slice that starts at the byte offset
-    /// `start` of the record.
+    /// `start` of the record and is written in the `version`.
     ///
     /// # Errors
     ///
     /// Returns an error at the columns of the byte slice if it is too short or
     /// contains invalid data.
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error>;
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error>;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -61,10 +61,10 @@ impl<'a, const N: usize> Alphanumeric<'a, N> {
     /// # Examples
     ///
     /// ```
-    /// use arinc424::records::Airport;
+    /// use arinc424::records::{Airport, RawRecord};
     ///
     /// let data = b"SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
-    /// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+    /// let arpt = Airport::try_from(RawRecord::v23(data)).expect("airport should parse");
     ///
     /// // the latitude takes the columns 33 to 41 of the record
     /// assert_eq!(arpt.latitude.columns(), 32..41);
@@ -107,7 +107,7 @@ impl<'a, const N: usize> Alphanumeric<'a, N> {
 impl<'a, const N: usize> FixedField<'a> for Alphanumeric<'a, N> {
     const LENGTH: usize = N;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize, _version: Version) -> Result<Self, Error> {
         // 1. check if there are enough bytes
         if bytes.len() < N {
             return Err(ErrorKind::InvalidFieldLength {
@@ -187,10 +187,10 @@ impl<'a, const N: usize> Numeric<'a, N> {
     /// # Examples
     ///
     /// ```
-    /// use arinc424::records::Airport;
+    /// use arinc424::records::{Airport, RawRecord};
     ///
     /// let data = b"SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
-    /// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+    /// let arpt = Airport::try_from(RawRecord::v23(data)).expect("airport should parse");
     ///
     /// // the file record number takes the columns 124 to 128 of the record
     /// assert_eq!(arpt.frn.columns(), 123..128);
@@ -205,7 +205,7 @@ impl<'a, const N: usize> Numeric<'a, N> {
 impl<'a, const N: usize> FixedField<'a> for Numeric<'a, N> {
     const LENGTH: usize = N;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize, _version: Version) -> Result<Self, Error> {
         // 1. check if there are enough bytes
         if bytes.len() < N {
             return Err(ErrorKind::InvalidFieldLength {
@@ -242,7 +242,7 @@ where
 {
     const LENGTH: usize = T::LENGTH;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error> {
         // Check if all bytes in the field length are spaces
         if bytes
             .get(..T::LENGTH)
@@ -250,7 +250,7 @@ where
         {
             Ok(None)
         } else {
-            T::from_bytes(bytes, start).map(Some)
+            T::from_bytes(bytes, start, version).map(Some)
         }
     }
 }

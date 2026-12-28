@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 /// 5.131 Time Code
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -28,7 +28,7 @@ pub enum TimeCode {
 impl FixedField<'_> for TimeCode {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         match bytes[0] {
             b'C' => Ok(Self::ActiveContinuouslyIncludingHolidays),
             b'H' => Ok(Self::ActiveContinuouslyExcludingHoliday),

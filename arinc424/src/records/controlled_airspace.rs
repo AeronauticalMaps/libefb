@@ -57,12 +57,14 @@ pub struct ControlledAirspace<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const AIRSPACE: &'static [u8] = b"SUSAUCK6TKJFK PAB  A00100     R N40394857W074144423N40413000W07409590000402450   GND  A07000MNEW YORK AREA A               676061703";
 
     #[test]
     fn airport_record() {
-        let arsp = ControlledAirspace::try_from(AIRSPACE).expect("airspace should parse");
+        let arsp =
+            ControlledAirspace::try_from(RawRecord::v18(AIRSPACE)).expect("airspace should parse");
 
         assert_eq!(arsp.record_type, RecordType::Standard);
         assert_eq!(arsp.cust_area, CustArea::USA);

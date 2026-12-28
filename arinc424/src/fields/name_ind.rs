@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum NameInd {
@@ -39,7 +39,7 @@ pub enum NameInd {
 impl FixedField<'_> for NameInd {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"A  " => Ok(Self::AbeamFix),
             b"B  " => Ok(Self::BearingDistanceFix),

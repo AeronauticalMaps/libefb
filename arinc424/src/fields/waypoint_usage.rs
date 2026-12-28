@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum WaypointUsage {
@@ -26,7 +26,7 @@ pub enum WaypointUsage {
 impl FixedField<'_> for WaypointUsage {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize, _version: Version) -> Result<Self, Error> {
         match &bytes[0] {
             b'B' => Ok(Self::HiLoAltitude),
             b'H' => Ok(Self::HiAltitude),

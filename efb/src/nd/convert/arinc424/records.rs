@@ -94,7 +94,8 @@ mod tests {
 
     #[test]
     fn converts_displaced_threshold_of_runway() {
-        let record = records::Runway::try_from(KJFK_RWY_04L).expect("runway should parse");
+        let record = records::Runway::try_from(records::RawRecord::v18(KJFK_RWY_04L))
+            .expect("runway should parse");
         let rwy = Runway::try_from(record).expect("runway should convert");
 
         assert_eq!(rwy.displaced_threshold, Some(Length::ft(460.0)));

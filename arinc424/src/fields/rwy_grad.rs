@@ -42,14 +42,14 @@ impl<'a> RwyGrad<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::FixedField;
+    use crate::{FixedField, Version};
 
     use super::*;
 
     #[test]
     fn parse_upwward_gradient() {
         assert_eq!(
-            RwyGrad::from_bytes(b"+10000", 0).and_then(|v| v.as_decimal()),
+            RwyGrad::from_bytes(b"+10000", 0, Version::V23).and_then(|v| v.as_decimal()),
             Ok(10.0)
         );
     }
@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn parse_downwward_gradient() {
         assert_eq!(
-            RwyGrad::from_bytes(b"-00450", 0).and_then(|v| v.as_decimal()),
+            RwyGrad::from_bytes(b"-00450", 0, Version::V23).and_then(|v| v.as_decimal()),
             Ok(-0.45)
         );
     }

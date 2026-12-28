@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum Datum {
@@ -288,7 +288,7 @@ pub enum Datum {
 impl<'a> FixedField<'a> for Datum {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize, _version: Version) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"ADI" => Ok(Self::ADI),
             b"AFG" => Ok(Self::AFG),

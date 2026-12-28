@@ -77,12 +77,13 @@ impl<'a> Waypoint<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const PC_WAYPOINT: &'static [u8] = b"SEURPCEDDHED W1    ED0    V     N53341894E009404512                                 WGE           WHISKEY1                 122922407";
 
     #[test]
     fn terminal_waypoint_record() {
-        let wp = Waypoint::try_from(PC_WAYPOINT).expect("waypoint should parse");
+        let wp = Waypoint::try_from(RawRecord::v23(PC_WAYPOINT)).expect("waypoint should parse");
 
         assert_eq!(wp.record_type, RecordType::Standard);
         assert_eq!(wp.cust_area, CustArea::EUR);
@@ -112,7 +113,7 @@ mod tests {
 
     #[test]
     fn enroute_waypoint_record() {
-        let wp = Waypoint::try_from(EA_WAYPOINT).expect("waypoint should parse");
+        let wp = Waypoint::try_from(RawRecord::v18(EA_WAYPOINT)).expect("waypoint should parse");
 
         assert_eq!(wp.record_type, RecordType::Standard);
         assert_eq!(wp.cust_area, CustArea::USA);

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField};
+use crate::{Error, FixedField, Version};
 
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub enum RwyBrg {
@@ -24,7 +24,7 @@ pub enum RwyBrg {
 impl FixedField<'_> for RwyBrg {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         match bytes[3] {
             b'T' => {
                 let deg = parse_numeric!(
@@ -53,13 +53,16 @@ mod tests {
 
     #[test]
     fn parse_true_north() {
-        assert_eq!(RwyBrg::from_bytes(b"347T", 0), Ok(RwyBrg::TrueNorth(347)));
+        assert_eq!(
+            RwyBrg::from_bytes(b"347T", 0, Version::V23),
+            Ok(RwyBrg::TrueNorth(347))
+        );
     }
 
     #[test]
     fn parse_magnetic_north() {
         assert_eq!(
-            RwyBrg::from_bytes(b"2302", 0),
+            RwyBrg::from_bytes(b"2302", 0, Version::V23),
             Ok(RwyBrg::MagneticNorth(230.2))
         );
     }

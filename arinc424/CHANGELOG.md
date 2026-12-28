@@ -11,12 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Serialize errors with the `serde` feature
 - Header records 1 and 2, and the additional header records
+- `Version` of the specification that a record is written in: ARINC
+  424-17, 424-18 or 424-23
 
 ### Changed
 
 - An error points to the columns of the record at which it occurred;
   its kind is the `ErrorKind`
-- A field is parsed with `from_bytes(bytes, start)` at its byte offset
+- A field is parsed with `from_bytes(bytes, start, version)` at its byte
+  offset
+- `Records::new` takes the version of the data and yields `RawRecord`s
+- A record is converted from a `RawRecord`, which holds the bytes and their
+  version, instead of the bytes only
 
 ### Fixed
 

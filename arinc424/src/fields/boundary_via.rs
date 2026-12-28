@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 /// 5.118 Boundary Via
 ///
@@ -45,7 +45,7 @@ pub enum BoundaryPath {
 impl FixedField<'_> for BoundaryVia {
     const LENGTH: usize = 2;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         let path = match bytes[0] {
             b'C' => BoundaryPath::Circle,
             b'G' => BoundaryPath::GreatCircle,
@@ -77,14 +77,14 @@ mod tests {
 
     #[test]
     fn parses_clockwise_arc() {
-        let via = BoundaryVia::from_bytes(b"R ", 0).expect("should parse");
+        let via = BoundaryVia::from_bytes(b"R ", 0, Version::V23).expect("should parse");
         assert_eq!(via.path, BoundaryPath::ClockwiseArc);
         assert!(!via.return_to_origin);
     }
 
     #[test]
     fn parses_with_end_indicator() {
-        let via = BoundaryVia::from_bytes(b"GE", 0).expect("should parse");
+        let via = BoundaryVia::from_bytes(b"GE", 0, Version::V23).expect("should parse");
         assert_eq!(via.path, BoundaryPath::GreatCircle);
         assert!(via.return_to_origin);
     }

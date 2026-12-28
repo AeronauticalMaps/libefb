@@ -47,12 +47,13 @@ pub struct Runway<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const RUNWAY: &'static [u8] = b"SUSAP KJFKK6GRW04L   0120790440 N40372318W073470505         -0028300012046057200IIHIQ1                                     305541709";
 
     #[test]
     fn runway_record() {
-        let rwy = Runway::try_from(RUNWAY).expect("runway should parse");
+        let rwy = Runway::try_from(RawRecord::v18(RUNWAY)).expect("runway should parse");
 
         assert_eq!(rwy.record_type, RecordType::Standard);
         assert_eq!(rwy.cust_area, CustArea::USA);

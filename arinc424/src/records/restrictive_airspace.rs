@@ -54,12 +54,14 @@ pub struct RestrictiveAirspace<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const AIRSPACE: &[u8] = b"SUSAURK1MEEL A     A00101L    H N46200000W124215300                              11000M17999MEEL A MOA                     715681713";
 
     #[test]
     fn restrictive_airspace_record() {
-        let arsp = RestrictiveAirspace::try_from(AIRSPACE).expect("airspace should parse");
+        let arsp =
+            RestrictiveAirspace::try_from(RawRecord::v18(AIRSPACE)).expect("airspace should parse");
 
         assert_eq!(arsp.record_type, RecordType::Standard);
         assert_eq!(arsp.cust_area, CustArea::USA);

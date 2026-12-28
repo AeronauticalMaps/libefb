@@ -31,11 +31,11 @@ use serde::{Deserialize, Serialize};
 /// # Examples
 ///
 /// ```
-/// use arinc424::records::Airport;
+/// use arinc424::records::{Airport, RawRecord};
 ///
 /// // the latitude of EDDH starts with an X instead of N or S
 /// let data = b"SEURP EDDHEDA        0        N X53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409";
-/// let arpt = Airport::try_from(data.as_slice()).expect("airport should parse");
+/// let arpt = Airport::try_from(RawRecord::v23(data)).expect("airport should parse");
 /// let error = arpt.latitude.as_decimal().expect_err("latitude should be invalid");
 /// assert_eq!(error.columns, 32..33);
 /// assert_eq!(&data[error.columns], b"X");

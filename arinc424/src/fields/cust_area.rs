@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Alphanumeric, Error, FixedField};
+use crate::{Alphanumeric, Error, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum CustArea<'a> {
@@ -35,7 +35,7 @@ pub enum CustArea<'a> {
 impl<'a> FixedField<'a> for CustArea<'a> {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error> {
         Ok(match &bytes[0..3] {
             b"AFR" => Self::AFR,
             b"CAN" => Self::CAN,
@@ -49,7 +49,7 @@ impl<'a> FixedField<'a> for CustArea<'a> {
             b"USA" => Self::USA,
             b"PDR" => Self::PreferredRoute,
             b"   " => Self::Blank,
-            code => Self::Customer(Alphanumeric::from_bytes(code, start)?),
+            code => Self::Customer(Alphanumeric::from_bytes(code, start, version)?),
         })
     }
 }
