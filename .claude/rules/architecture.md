@@ -8,7 +8,8 @@ module boundary or dependency goes to the human as a question.
 - `arinc424` and `aixm` parse one source format each and stand
   alone, without `efb`. `arinc424-derive` generates `Record` impls
   from field attributes (`#[arinc424(skip(n))]`,
-  `#[arinc424(field = n)]`).
+  `#[arinc424(field = n)]`, `#[arinc424(since = V23)]`,
+  `#[arinc424(until = V18)]`).
 - `efb` owns the domain model. `efb/src/nd/convert/` turns parser
   types into domain types with `TryFrom`, one submodule per format.
 - `bindings/` wrap `efb` and carry no logic of their own; a binding
