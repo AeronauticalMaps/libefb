@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2025 Joe Pearson
+// Copyright 2025, 2026 Joe Pearson
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use efb::nd::{Fix, NavigationData};
+use efb::nd::{A424Version, Fix, NavigationData};
 use efb::route::Route;
 
 const ARINC_424_RECORDS: &'static [u8] = br#"
@@ -28,7 +28,8 @@ SEURP EDHFEDGRW20    0034122060 N53594752E009344856                          098
 const ROUTE: &'static str = r#"EDDH33 N2 N1 DCT EDHF20"#;
 
 fn route() -> Route {
-    let nd = NavigationData::try_from_arinc424(ARINC_424_RECORDS).expect("records should be valid");
+    let nd = NavigationData::try_from_arinc424(ARINC_424_RECORDS, A424Version::V23)
+        .expect("records should be valid");
     let mut route = Route::new();
 
     route.decode(ROUTE, &nd).expect("route should decode");

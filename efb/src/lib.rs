@@ -40,7 +40,7 @@
 //! SEURP EDHFEDA        0        N N53593300E009343600E000000082                   P    MWGE    ITZEHOE/HUNGRIGER WOLF        320782409
 //! SEURP EDHFEDGRW20    0034122060 N53594752E009344856                          098                                           120792502
 //! "#;
-//! let example_nd = NavigationData::try_from_arinc424(records)?;
+//! let example_nd = NavigationData::try_from_arinc424(records, A424Version::V23)?;
 //! fms.modify_nd(|nd| nd.append(example_nd))?;
 //!
 //! // Now we can decode a Route from EDDH to EDHF with takeoff runway 33 and
@@ -153,7 +153,7 @@ pub mod prelude {
         FuelPolicy, LegPerformance, Performance, Reserve, TakeoffLandingPerformance,
     };
     pub use crate::measurements::*;
-    pub use crate::nd::{Fix, NavigationData, SourceFormat};
+    pub use crate::nd::{A424Version, Fix, NavigationData, SourceFormat};
 }
 
 ////////////////////////////////////////////////////////////////////////////////

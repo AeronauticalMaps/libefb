@@ -34,13 +34,16 @@ pub struct Waypoint<'a> {
     pub cont_nr: ContNr<'a>,
     #[arinc424(skip(4))]
     pub waypoint_type: WaypointType<'a>,
-    #[arinc424(skip(1))]
+    #[arinc424(until = V18)]
+    pub rnav: Option<RNAV>,
     pub waypoint_usage: WaypointUsage,
     #[arinc424(skip(1))]
     pub latitude: Latitude<'a>,
     pub longitude: Longitude<'a>,
     #[arinc424(skip(23))]
     pub mag_var: Option<MagVar>,
+    #[arinc424(since = V23)]
+    pub vfr_checkpoint: Option<VFRCheckpoint>,
     #[arinc424(field = 85)]
     pub datum: Datum,
     #[arinc424(field = 96)]
@@ -77,12 +80,13 @@ impl<'a> Waypoint<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const PC_WAYPOINT: &'static [u8] = b"SEURPCEDDHED W1    ED0    V     N53341894E009404512                                 WGE           WHISKEY1                 122922407";
 
     #[test]
     fn terminal_waypoint_record() {
-        let wp = Waypoint::try_from(PC_WAYPOINT).expect("waypoint should parse");
+        let wp = Waypoint::try_from(RawRecord::v23(PC_WAYPOINT)).expect("waypoint should parse");
 
         assert_eq!(wp.record_type, RecordType::Standard);
         assert_eq!(wp.cust_area, CustArea::EUR);
@@ -112,7 +116,7 @@ mod tests {
 
     #[test]
     fn enroute_waypoint_record() {
-        let wp = Waypoint::try_from(EA_WAYPOINT).expect("waypoint should parse");
+        let wp = Waypoint::try_from(RawRecord::v18(EA_WAYPOINT)).expect("waypoint should parse");
 
         assert_eq!(wp.record_type, RecordType::Standard);
         assert_eq!(wp.cust_area, CustArea::USA);
@@ -133,5 +137,35 @@ mod tests {
         assert_eq!(wp.frn.as_u32(), Ok(27086));
         assert_eq!(wp.cycle.year(), Ok(24));
         assert_eq!(wp.cycle.cycle(), Ok(7));
+    }
+
+    #[test]
+    fn reads_rnav_until_v18() {
+        let mut record = EA_WAYPOINT.to_vec();
+        record[29] = b'R';
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let wp = Waypoint::try_from(raw).expect("waypoint should parse");
+            assert_eq!(wp.rnav.map(bool::from), Some(true));
+            assert_eq!(wp.waypoint_usage, WaypointUsage::HiLoAltitude);
+        }
+
+        let wp = Waypoint::try_from(RawRecord::v23(&record)).expect("waypoint should parse");
+        assert_eq!(wp.rnav, None);
+        assert_eq!(wp.waypoint_usage, WaypointUsage::HiLoAltitude);
+    }
+
+    #[test]
+    fn reads_vfr_checkpoint_since_v23() {
+        let mut record = EA_WAYPOINT.to_vec();
+        record[79] = b'Y';
+
+        let wp = Waypoint::try_from(RawRecord::v23(&record)).expect("waypoint should parse");
+        assert_eq!(wp.vfr_checkpoint.map(bool::from), Some(true));
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let wp = Waypoint::try_from(raw).expect("waypoint should parse");
+            assert_eq!(wp.vfr_checkpoint, None);
+        }
     }
 }

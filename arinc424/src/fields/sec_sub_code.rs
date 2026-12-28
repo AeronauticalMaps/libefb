@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Alphanumeric, Error, ErrorKind, FixedField};
+use crate::{Alphanumeric, Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum SecCode {
@@ -30,7 +30,7 @@ pub enum SecCode {
 impl FixedField<'_> for SecCode {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &[u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &[u8], start: usize, _version: Version) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::MORA),
             b'D' => Ok(Self::Navaid),

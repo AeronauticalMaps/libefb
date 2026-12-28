@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 /// 5.121 Lower/Upper Limit
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
@@ -30,7 +30,7 @@ pub enum LowerUpperLimit {
 impl FixedField<'_> for LowerUpperLimit {
     const LENGTH: usize = 5;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         match &bytes[..Self::LENGTH] {
             [b'F', b'L', d @ ..] if d.iter().all(u8::is_ascii_digit) => {
                 let fl = parse_numeric!(3, u16, d, start + 2)?;

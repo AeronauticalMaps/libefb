@@ -32,7 +32,8 @@ pub struct RestrictiveAirspace<'a> {
     pub level: Option<Level>,
     pub time_cd: Option<TimeCode>,
     pub notam: NOTAM,
-    pub uav: UAV,
+    #[arinc424(since = V23)]
+    pub uav: Option<UAV>,
     #[arinc424(skip(1))]
     pub bdry_via: BoundaryVia,
     pub latitude: Option<Latitude<'a>>,
@@ -54,12 +55,14 @@ pub struct RestrictiveAirspace<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const AIRSPACE: &[u8] = b"SUSAURK1MEEL A     A00101L    H N46200000W124215300                              11000M17999MEEL A MOA                     715681713";
 
     #[test]
     fn restrictive_airspace_record() {
-        let arsp = RestrictiveAirspace::try_from(AIRSPACE).expect("airspace should parse");
+        let arsp =
+            RestrictiveAirspace::try_from(RawRecord::v18(AIRSPACE)).expect("airspace should parse");
 
         assert_eq!(arsp.record_type, RecordType::Standard);
         assert_eq!(arsp.cust_area, CustArea::USA);
@@ -78,7 +81,7 @@ mod tests {
         assert_eq!(arsp.level, Some(Level::LowLevelAirwaysAltitudes));
         assert_eq!(arsp.time_cd, None);
         assert_eq!(bool::from(arsp.notam), false);
-        assert_eq!(bool::from(arsp.uav), false);
+        assert_eq!(arsp.uav, None);
         assert_eq!(arsp.bdry_via.path, BoundaryPath::RhumbLine);
         assert!(!arsp.bdry_via.return_to_origin);
         assert_eq!(

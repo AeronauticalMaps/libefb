@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub enum NameInd {
@@ -39,7 +39,7 @@ pub enum NameInd {
 impl FixedField<'_> for NameInd {
     const LENGTH: usize = 3;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, version: Version) -> Result<Self, Error> {
         match &bytes[0..3] {
             b"A  " => Ok(Self::AbeamFix),
             b"B  " => Ok(Self::BearingDistanceFix),
@@ -55,15 +55,30 @@ impl FixedField<'_> for NameInd {
             b"R  " => Ok(Self::PublishedNameFixMoreThanFiveLetters),
             b"T  " => Ok(Self::AirportRwyRelatedFix),
             b"U  " => Ok(Self::UIRFix),
-            b"V  " => Ok(Self::VFRReportingPointFix),
+            b"V  " if version >= Version::V23 => Ok(Self::VFRReportingPointFix),
             b" O " => Ok(Self::LocalizerMarkerWithPublishedFiveLetter),
             b" M " => Ok(Self::LocalizerMarkerWithoutPublishedFiveLetter),
             _ => Err(ErrorKind::InvalidVariant {
                 field: "Name Format Indicator".into(),
                 bytes: Vec::from(bytes),
-                expected: "according to ARINC 424-17 5.196".into(),
+                expected: "according to ARINC 424 5.196".into(),
             }
             .at(start..start + Self::LENGTH)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_vfr_reporting_point_since_v23() {
+        assert_eq!(
+            NameInd::from_bytes(b"V  ", 0, Version::V23),
+            Ok(NameInd::VFRReportingPointFix)
+        );
+
+        assert!(NameInd::from_bytes(b"V  ", 0, Version::V18).is_err());
     }
 }

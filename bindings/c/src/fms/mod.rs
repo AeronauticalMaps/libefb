@@ -17,7 +17,7 @@ use std::ffi::{c_char, CStr, CString};
 
 use efb::fms::FMS;
 use efb::fp::{FlightPlanning, FlightPlanningBuilder};
-use efb::nd::{NavigationData, SourceFormat};
+use efb::nd::{A424Version, NavigationData};
 
 use super::EfbRoute;
 
@@ -28,6 +28,21 @@ mod flight_planning_builder;
 pub use aircraft_builder::*;
 pub use flight_planning::*;
 pub use flight_planning_builder::*;
+
+/// The file format from which navigation data was parsed.
+#[repr(C)]
+pub enum EfbSourceFormat {
+    /// ARINC 424-17 navigation data.
+    A424_17,
+    /// ARINC 424-18 navigation data.
+    A424_18,
+    /// ARINC 424-23 navigation data.
+    A424_23,
+    /// OpenAir airspace format.
+    OpenAir,
+    /// AIXM 5.x navigation data.
+    Aixm,
+}
 
 /// The Flight Management System (FMS).
 ///
@@ -60,16 +75,24 @@ pub extern "C" fn efb_fms_free(fms: Option<Box<EfbFMS>>) {
 ///
 /// It is up to the caller to guarantee that `s` points to a valid string.
 #[no_mangle]
-pub unsafe extern "C" fn efb_fms_nd_read(fms: &mut EfbFMS, s: *const c_char, fmt: SourceFormat) {
+pub unsafe extern "C" fn efb_fms_nd_read(fms: &mut EfbFMS, s: *const c_char, fmt: EfbSourceFormat) {
     // TODO: Shouldn't crash when passing the wrong format!
     if let Ok(s) = unsafe { CStr::from_ptr(s).to_str() } {
         let new_nd = match fmt {
             // TODO: This is quite inefficient. Change the reader function once
             //       OpenAir is parsed from an byte array too.
-            SourceFormat::A424 => NavigationData::try_from_arinc424(s.as_bytes()),
-            SourceFormat::OpenAir => NavigationData::try_from_openair(s),
+            EfbSourceFormat::A424_17 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V17)
+            }
+            EfbSourceFormat::A424_18 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V18)
+            }
+            EfbSourceFormat::A424_23 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V23)
+            }
+            EfbSourceFormat::OpenAir => NavigationData::try_from_openair(s),
             // TODO: Read AIXM once the bindings support it.
-            SourceFormat::Aixm => return,
+            EfbSourceFormat::Aixm => return,
         };
 
         if let Ok(new_nd) = new_nd {

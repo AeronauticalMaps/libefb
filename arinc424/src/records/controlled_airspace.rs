@@ -35,7 +35,8 @@ pub struct ControlledAirspace<'a> {
     pub level: Option<Level>,
     pub time_cd: Option<TimeCode>,
     pub notam: NOTAM,
-    pub uav: UAV,
+    #[arinc424(since = V23)]
+    pub uav: Option<UAV>,
     #[arinc424(skip(1))]
     pub bdry_via: BoundaryVia,
     pub latitude: Option<Latitude<'a>>,
@@ -57,12 +58,14 @@ pub struct ControlledAirspace<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const AIRSPACE: &'static [u8] = b"SUSAUCK6TKJFK PAB  A00100     R N40394857W074144423N40413000W07409590000402450   GND  A07000MNEW YORK AREA A               676061703";
 
     #[test]
     fn airport_record() {
-        let arsp = ControlledAirspace::try_from(AIRSPACE).expect("airspace should parse");
+        let arsp =
+            ControlledAirspace::try_from(RawRecord::v18(AIRSPACE)).expect("airspace should parse");
 
         assert_eq!(arsp.record_type, RecordType::Standard);
         assert_eq!(arsp.cust_area, CustArea::USA);
@@ -82,7 +85,7 @@ mod tests {
         assert_eq!(arsp.level, None);
         assert_eq!(arsp.time_cd, None);
         assert_eq!(bool::from(arsp.notam), false);
-        assert_eq!(bool::from(arsp.uav), false);
+        assert_eq!(arsp.uav, None);
         assert_eq!(arsp.bdry_via.path, BoundaryPath::ClockwiseArc);
         assert_eq!(
             arsp.latitude.map(|lat| lat.as_decimal()),
@@ -117,5 +120,28 @@ mod tests {
         assert_eq!(arsp.frn.as_u32(), Ok(67606));
         assert_eq!(arsp.cycle.year(), Ok(17));
         assert_eq!(arsp.cycle.cycle(), Ok(3));
+    }
+
+    #[test]
+    fn reads_uav_since_v23() {
+        let mut record = AIRSPACE.to_vec();
+
+        record[28] = b'Y';
+        let arsp =
+            ControlledAirspace::try_from(RawRecord::v23(&record)).expect("airspace should parse");
+        assert_eq!(arsp.uav.map(bool::from), Some(true));
+
+        // the column is not defined before ARINC 424-23
+        record[28] = b'X';
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let arsp = ControlledAirspace::try_from(raw).expect("airspace should parse");
+            assert_eq!(arsp.uav, None);
+            assert_eq!(arsp.bdry_via.path, BoundaryPath::ClockwiseArc);
+        }
+
+        let error = ControlledAirspace::try_from(RawRecord::v23(&record))
+            .err()
+            .expect("UAV should be invalid");
+        assert_eq!(error.columns, 28..29);
     }
 }

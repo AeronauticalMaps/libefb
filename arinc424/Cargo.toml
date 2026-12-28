@@ -15,7 +15,7 @@
 
 [package]
 name = "arinc424"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "ARINC 424 parser"
@@ -26,7 +26,7 @@ repository = "https://github.com/AeronauticalMaps/libefb"
 readme = "README.md"
 
 [dependencies]
-arinc424-derive = { path = "../arinc424-derive", version = "0.4.0" }
+arinc424-derive = { path = "../arinc424-derive", version = "0.5.0" }
 log = "0.4"
 serde = { version = "1.0.219", features = ["derive"], optional = true }
 

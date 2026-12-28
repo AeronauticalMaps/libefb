@@ -20,23 +20,45 @@
 //!
 //! # Example
 //!
-//! Deriving an implementation on an airport:
+//! Deriving an implementation on the waypoint record, of which the columns 1 to
+//! 87 are shown:
 //!
 //! ```ignore
 //! #[derive(Record)]
-//! pub struct Airport<'a> {
+//! pub struct Waypoint<'a> {
 //!     pub record_type: RecordType,
-//!     pub icao_code: IcaoCode<'a>,
-//!     #[arinc424(skip(5))]  // Skip 5 reserved bytes before this field
+//!     pub cust_area: CustArea<'a>,
+//!     pub sec_code: SecCode,
+//!     sub_code_6: Option<SubCode<'a>>,
+//!     pub regn_code: RegnCode<'a>,
+//!     icao_code_11: Option<IcaoCode<'a>>,
+//!     sub_code_13: Option<SubCode<'a>>,
+//!     pub fix_ident: FixIdent<'a>,
+//!     #[arinc424(field = 20)]   // Jump to column 20
+//!     icao_code_20: Option<IcaoCode<'a>>,
+//!     #[arinc424(field = 22)]
+//!     pub cont_nr: ContNr<'a>,
+//!     #[arinc424(skip(4))]      // Skip the 4 blank columns before this field
+//!     pub waypoint_type: WaypointType<'a>,
+//!     #[arinc424(until = V18)]  // Read up to ARINC 424-18, else `None`
+//!     pub rnav: Option<RNAV>,
+//!     pub waypoint_usage: WaypointUsage,
+//!     #[arinc424(skip(1))]
 //!     pub latitude: Latitude<'a>,
-//!     #[arinc424(field = 86)]  // Jump to absolute column 86
+//!     pub longitude: Longitude<'a>,
+//!     #[arinc424(skip(23))]
+//!     pub mag_var: Option<MagVar>,
+//!     #[arinc424(since = V23)]  // Read from ARINC 424-23 on, else `None`
+//!     pub vfr_checkpoint: Option<VFRCheckpoint>,
+//!     #[arinc424(field = 85)]
 //!     pub datum: Datum,
+//!     // ...
 //! }
 //! ```
 
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, Data, DeriveInput, Expr, ExprLit, Fields, Lit, Meta};
+use syn::{parse_macro_input, Data, DeriveInput, Expr, ExprLit, Fields, Lit, Meta, MetaNameValue};
 
 enum FieldAttribute {
     Skip(usize),
@@ -84,9 +106,29 @@ fn parse_field_attributes(field: &syn::Field) -> Option<FieldAttribute> {
     None
 }
 
+/// Returns the versions of `since = V23` or `until = V18` as range.
+fn parse_versions_attribute(field: &syn::Field) -> Option<proc_macro2::TokenStream> {
+    field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("arinc424"))
+        .find_map(|attr| match attr.parse_args::<Meta>() {
+            Ok(Meta::NameValue(MetaNameValue { path, value, .. })) => {
+                if path.is_ident("since") {
+                    Some(quote! { crate::Version::#value.. })
+                } else if path.is_ident("until") {
+                    Some(quote! { ..=crate::Version::#value })
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        })
+}
+
 /// Derive macro for implementing the `Record` trait.
 ///
-/// Generates both the `Record` trait implementation and `TryFrom<&[u8]>` implementation.
+/// Generates both the `Record` trait implementation and `TryFrom<RawRecord>` implementation.
 #[proc_macro_derive(Record, attributes(arinc424))]
 pub fn derive_record(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -116,25 +158,19 @@ pub fn derive_record(input: TokenStream) -> TokenStream {
         let field_name = field.ident.as_ref().unwrap();
 
         // Parse attributes
-        let parse_expr = match parse_field_attributes(field) {
-            Some(FieldAttribute::Position(pos)) => {
-                quote! {
-                    #field_name: fields.get(#pos)?
-                }
-            }
-            Some(FieldAttribute::Skip(n)) => {
-                quote! {
-                    #field_name: fields.skip(#n).next()?
-                }
-            }
-            None => {
-                quote! {
-                    #field_name: fields.next()?
-                }
-            }
+        let fields_at_position = match parse_field_attributes(field) {
+            Some(FieldAttribute::Position(pos)) => quote! { fields.seek(#pos) },
+            Some(FieldAttribute::Skip(n)) => quote! { fields.skip(#n) },
+            None => quote! { fields },
+        };
+        let next_field = match parse_versions_attribute(field) {
+            Some(versions) => quote! { next_in(#versions) },
+            None => quote! { next() },
         };
 
-        field_parsers.push(parse_expr);
+        field_parsers.push(quote! {
+            #field_name: #fields_at_position.#next_field?
+        });
     }
 
     let expanded = quote! {
@@ -146,11 +182,11 @@ pub fn derive_record(input: TokenStream) -> TokenStream {
             }
         }
 
-        impl #impl_generics ::core::convert::TryFrom<&#lifetime [u8]> for #name #ty_generics #where_clause {
+        impl #impl_generics ::core::convert::TryFrom<crate::record::RawRecord<#lifetime>> for #name #ty_generics #where_clause {
             type Error = crate::Error;
 
-            fn try_from(bytes: &#lifetime [u8]) -> Result<Self, crate::Error> {
-                <Self as crate::record::Record>::from_bytes(bytes)
+            fn try_from(raw: crate::record::RawRecord<#lifetime>) -> Result<Self, crate::Error> {
+                <Self as crate::record::Record>::from_raw(raw)
             }
         }
     };

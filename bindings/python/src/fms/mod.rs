@@ -16,7 +16,7 @@
 use pyo3::prelude::*;
 
 use efb::fms::FMS;
-use efb::nd::{NavigationData, SourceFormat};
+use efb::nd::{A424Version, NavigationData, SourceFormat};
 
 mod flight_planning_builder;
 use flight_planning_builder::*;
@@ -25,8 +25,14 @@ use flight_planning_builder::*;
 #[pyclass(module = "efb", name = "SourceFormat", eq, eq_int)]
 #[derive(Clone, PartialEq)]
 pub enum PySourceFormat {
-    #[pyo3(name = "A424")]
-    A424,
+    #[pyo3(name = "A424_17")]
+    A424_17,
+
+    #[pyo3(name = "A424_18")]
+    A424_18,
+
+    #[pyo3(name = "A424_23")]
+    A424_23,
 
     #[pyo3(name = "OPEN_AIR")]
     OpenAir,
@@ -35,7 +41,9 @@ pub enum PySourceFormat {
 impl From<PySourceFormat> for SourceFormat {
     fn from(fmt: PySourceFormat) -> SourceFormat {
         match fmt {
-            PySourceFormat::A424 => SourceFormat::A424,
+            PySourceFormat::A424_17 => SourceFormat::A424(A424Version::V17),
+            PySourceFormat::A424_18 => SourceFormat::A424(A424Version::V18),
+            PySourceFormat::A424_23 => SourceFormat::A424(A424Version::V23),
             PySourceFormat::OpenAir => SourceFormat::OpenAir,
         }
     }
@@ -63,7 +71,15 @@ impl PyFMS {
     /// :param SourceFormat fmt: The format of the string.
     pub fn nd_read(&mut self, s: &str, fmt: PySourceFormat) {
         let new_nd = match fmt {
-            PySourceFormat::A424 => NavigationData::try_from_arinc424(s.as_bytes()),
+            PySourceFormat::A424_17 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V17)
+            }
+            PySourceFormat::A424_18 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V18)
+            }
+            PySourceFormat::A424_23 => {
+                NavigationData::try_from_arinc424(s.as_bytes(), A424Version::V23)
+            }
             PySourceFormat::OpenAir => NavigationData::try_from_openair(s),
         };
 

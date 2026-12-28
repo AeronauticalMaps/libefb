@@ -25,7 +25,7 @@
 //! # Examples
 //!
 //! ```
-//! # use efb::nd::NavigationData;
+//! # use efb::nd::{A424Version, NavigationData};
 //! // the database connection we are going to write to
 //! let mut conn = rusqlite::Connection::open_in_memory().expect("memory database should open");
 //!
@@ -39,7 +39,8 @@
 //! "#;
 //!
 //! // read the ARINC 424 data
-//! let nd = NavigationData::try_from_arinc424(records).expect("ARINC 424 should be valid");
+//! let nd = NavigationData::try_from_arinc424(records, A424Version::V23)
+//!     .expect("ARINC 424 should be valid");
 //!
 //! // now we can store the navigation data in the database
 //! nd.try_into_sqlite(&mut conn).expect("memory database should be writable");
@@ -107,7 +108,8 @@ impl NavigationData {
 mod tests {
     use super::*;
     use crate::nd::{
-        AiracCycle, Airspace, AirspaceActivity, AirspaceType, Contact, Fix, SourceFormat,
+        A424Version, AiracCycle, Airspace, AirspaceActivity, AirspaceType, Contact, Fix,
+        SourceFormat,
     };
     use crate::VerticalDistance;
 
@@ -121,8 +123,8 @@ SEURP EDDHEDGRW23    0106632300 N53380900E009595876                          151
     fn round_trip_preserves_airport_and_runways() {
         let mut conn = Connection::open_in_memory().unwrap();
 
-        let original =
-            NavigationData::try_from_arinc424(HAMBURG_A424).expect("ARINC 424 should parse");
+        let original = NavigationData::try_from_arinc424(HAMBURG_A424, A424Version::V23)
+            .expect("ARINC 424 should parse");
         original
             .try_into_sqlite(&mut conn)
             .expect("write should succeed");
@@ -156,6 +158,7 @@ SEURP EDDHEDGRW23    0106632300 N53380900E009595876                          151
 HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A
 SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409
 "#,
+            A424Version::V18,
         )
         .expect("ARINC 424 should parse");
         original
@@ -170,7 +173,8 @@ SEURP EDDHEDA        0        N N53374900E009591762E002000053                   
     fn round_trip_preserves_remarks() {
         let mut conn = Connection::open_in_memory().expect("memory database should open");
 
-        let mut builder = NavigationData::builder().with_format(SourceFormat::A424);
+        let mut builder =
+            NavigationData::builder().with_format(SourceFormat::A424(A424Version::V18));
         builder.add_remark(String::from("REPORT DATA ERRORS TO FAA TEL 800 638 8972"));
         builder
             .build()
@@ -246,6 +250,7 @@ SEURP EDDHEDA        0        N N53374900E009591762E002000053                   
 SEURP EDDHEDA        0        N N53374900E009591762E002000053                   P    MWGE    HAMBURG                       356462409
 SEURP EDDHEDGRW05    010663     N53371100E009580180                          151                                           124362502
 "#,
+            A424Version::V23,
         )
         .expect("ARINC 424 should parse");
         assert_eq!(original.errors().len(), 1);

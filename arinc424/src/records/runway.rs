@@ -32,10 +32,11 @@ pub struct Runway<'a> {
     /// Runway length in feet.
     pub runway_length: Numeric<'a, 5>,
     pub rwy_brg: RwyBrg,
+    #[arinc424(since = V23)]
     pub threshould_source: Option<Source>,
     pub threshould_latitude: Latitude<'a>,
     pub threshould_longitude: Longitude<'a>,
-    pub rwy_grad: Option<RwyGrad<'a>>,
+    pub rwy_grad: Option<RwyGrad>,
     /// 5.69 Displaced Threshold Distance (DSPLCD THR) in feet.
     #[arinc424(field = 72)]
     pub dsplcd_thr: Option<Numeric<'a, 4>>,
@@ -47,12 +48,13 @@ pub struct Runway<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const RUNWAY: &'static [u8] = b"SUSAP KJFKK6GRW04L   0120790440 N40372318W073470505         -0028300012046057200IIHIQ1                                     305541709";
 
     #[test]
     fn runway_record() {
-        let rwy = Runway::try_from(RUNWAY).expect("runway should parse");
+        let rwy = Runway::try_from(RawRecord::v18(RUNWAY)).expect("runway should parse");
 
         assert_eq!(rwy.record_type, RecordType::Standard);
         assert_eq!(rwy.cust_area, CustArea::USA);
@@ -69,5 +71,19 @@ mod tests {
         assert_eq!(rwy.frn.as_u32(), Ok(30554));
         assert_eq!(rwy.cycle.year(), Ok(17));
         assert_eq!(rwy.cycle.cycle(), Ok(9));
+    }
+
+    #[test]
+    fn reads_threshold_source_since_v23() {
+        let mut record = RUNWAY.to_vec();
+        record[31] = b'Y';
+
+        let rwy = Runway::try_from(RawRecord::v23(&record)).expect("runway should parse");
+        assert_eq!(rwy.threshould_source, Some(Source::GovernmentSources));
+
+        for raw in [RawRecord::v17(&record), RawRecord::v18(&record)] {
+            let rwy = Runway::try_from(raw).expect("runway should parse");
+            assert_eq!(rwy.threshould_source, None);
+        }
     }
 }

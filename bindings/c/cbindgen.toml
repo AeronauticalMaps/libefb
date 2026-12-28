@@ -35,6 +35,7 @@ renaming_overrides_prefixing = true
 # avoid double prefixing of wrapped types
 "EfbFMS" = "EfbFMS"
 "EfbRoute" = "EfbRoute"
+"EfbSourceFormat" = "EfbSourceFormat"
 
 [export.mangle]
 remove_underscores = true

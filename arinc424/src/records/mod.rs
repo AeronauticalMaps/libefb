@@ -27,9 +27,12 @@ pub use restrictive_airspace::RestrictiveAirspace;
 pub use runway::Runway;
 pub use waypoint::Waypoint;
 
+pub use crate::record::RawRecord;
+
 use log::{debug, trace, warn};
 
 use crate::record::RECORD_LENGTH;
+use crate::Version;
 
 #[derive(Debug)]
 pub enum RecordKind {
@@ -45,22 +48,24 @@ pub enum RecordKind {
 pub struct Records<'a> {
     data: &'a [u8],
     pos: usize,
+    version: Version,
 }
 
 impl<'a> Records<'a> {
-    /// Creates a new record iterator from a byte slice.
+    /// Creates a new record iterator from a byte slice that is written in
+    /// the `version`.
     ///
     /// # Examples
     ///
     /// ```
     /// # use crate::arinc424::records::{Airport, RecordKind, Records};
-    /// # use crate::arinc424::Error;
+    /// # use crate::arinc424::{Error, Version};
     /// #
     /// # fn parse_records(data: &[u8]) -> Result<(), Error> {
-    /// for (kind, bytes) in Records::new(data) {
+    /// for (kind, raw) in Records::new(data, Version::V18) {
     ///     match kind {
     ///         RecordKind::Airport => {
-    ///             let arpt = Airport::try_from(bytes)?;
+    ///             let arpt = Airport::try_from(raw)?;
     ///             // now you can read the airport's fields or convert it
     ///             // to some other type
     ///         },
@@ -70,14 +75,18 @@ impl<'a> Records<'a> {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn new(data: &'a [u8]) -> Self {
+    pub fn new(data: &'a [u8], version: Version) -> Self {
         debug!("parsing ARINC 424 data ({} bytes)", data.len());
-        Self { data, pos: 0 }
+        Self {
+            data,
+            pos: 0,
+            version,
+        }
     }
 }
 
 impl<'a> Iterator for Records<'a> {
-    type Item = (RecordKind, &'a [u8]);
+    type Item = (RecordKind, RawRecord<'a>);
 
     fn next(&mut self) -> Option<Self::Item> {
         while self.pos + RECORD_LENGTH <= self.data.len() {
@@ -90,7 +99,7 @@ impl<'a> Iterator for Records<'a> {
                     // just a convenience...
                     macro_rules! record {
                         ($t:expr) => {
-                            return Some(($t, record))
+                            return Some(($t, RawRecord::new(record, self.version)))
                         };
                     }
 
@@ -153,7 +162,7 @@ impl<'a> Iterator for Records<'a> {
                     let record = &self.data[self.pos..self.pos + RECORD_LENGTH];
                     trace!("parsed header record at byte offset {}", self.pos);
                     self.pos += RECORD_LENGTH;
-                    return Some((RecordKind::Header, record));
+                    return Some((RecordKind::Header, RawRecord::new(record, self.version)));
                 }
                 b'\n' | b'\r' => {
                     self.pos += 1;
@@ -182,16 +191,25 @@ SUSAP KJFKK6AJFK     0     145YHN40382374W073464329W013000013         1800018000
 
     #[test]
     fn reads_record_after_header() {
-        let mut records = Records::new(DATA);
+        let mut records = Records::new(DATA, Version::V18);
 
-        let (kind, bytes) = records.next().expect("header should be found");
+        let (kind, raw) = records.next().expect("header should be found");
         assert!(matches!(kind, RecordKind::Header));
-        assert!(bytes.starts_with(b"HDR05"));
+        assert!(raw.bytes().starts_with(b"HDR05"));
 
-        let (kind, bytes) = records.next().expect("airport should be found");
+        let (kind, raw) = records.next().expect("airport should be found");
         assert!(matches!(kind, RecordKind::Airport));
-        assert!(bytes.starts_with(b"SUSAP KJFK"));
+        assert!(raw.bytes().starts_with(b"SUSAP KJFK"));
 
         assert!(records.next().is_none());
+    }
+
+    #[test]
+    fn records_carry_version_of_data() {
+        for version in [Version::V17, Version::V18, Version::V23] {
+            for (_, raw) in Records::new(DATA, version) {
+                assert_eq!(raw, RawRecord::new(raw.bytes(), version));
+            }
+        }
     }
 }

@@ -11,16 +11,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Serialize errors with the `serde` feature
 - Header records 1 and 2, and the additional header records
+- `Version` of the specification that a record is written in: ARINC
+  424-17, 424-18 or 424-23
+- RNAV usage of a waypoint, which is part of the record before ARINC 424-23
+- VFR checkpoint flag of an airport and a waypoint since ARINC 424-23
 
 ### Changed
 
 - An error points to the columns of the record at which it occurred;
   its kind is the `ErrorKind`
-- A field is parsed with `from_bytes(bytes, start)` at its byte offset
+- A field is parsed with `from_bytes(bytes, start, version)` at its byte
+  offset
+- `Records::new` takes the version of the data and yields `RawRecord`s
+- A record is converted from a `RawRecord`, which holds the bytes and their
+  version, instead of the bytes only
+- The runway gradient is decoded when the runway is parsed, so
+  `RwyGrad::as_decimal` can't fail anymore
+- The UAV field of an airspace is optional and `None` before ARINC 424-23
 
 ### Fixed
 
 - Read the first data record after a header record
+- Read the five characters long runway gradient of ARINC 424-17 and 424-18
+- Ignore the columns of the UAV field and the threshold source before ARINC
+  424-23
+- Accept `T` as source only since ARINC 424-23
+- Accept the restrictive airspace type `L` only since ARINC 424-23 and `N`
+  only after 424-17
+- Accept the controlled airspace types `U` and `V` only since ARINC 424-23
+- Accept the name format indicator `V` only since ARINC 424-23
+- Accept the time codes `P` and `U` only after ARINC 424-17
+- Read the datums of ARINC 424 that were missing, by the version that
+  defines them
 
 ## [0.4.1] - 2026-11-13
 

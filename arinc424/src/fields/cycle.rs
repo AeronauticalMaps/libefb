@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField, Numeric};
+use crate::{Error, FixedField, Numeric, Version};
 
 #[derive(Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 pub struct Cycle<'a> {
@@ -44,10 +44,10 @@ impl<'a> Cycle<'a> {
 impl<'a> FixedField<'a> for Cycle<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error> {
         Ok(Self {
-            year: Numeric::from_bytes(&bytes[0..2], start)?,
-            cycle: Numeric::from_bytes(&bytes[2..4], start + 2)?,
+            year: Numeric::from_bytes(&bytes[0..2], start, version)?,
+            cycle: Numeric::from_bytes(&bytes[2..4], start + 2, version)?,
         })
     }
 }

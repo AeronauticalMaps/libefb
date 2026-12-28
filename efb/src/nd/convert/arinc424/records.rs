@@ -13,10 +13,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use arinc424::records;
+use arinc424::{fields, records};
 
 use super::fields::lat_lon_to_point;
-use crate::measurements::Length;
+use crate::measurements::{Angle, Length};
 use crate::nd::*;
 use crate::VerticalDistance;
 
@@ -46,7 +46,13 @@ impl<'a> TryFrom<records::Runway<'a>> for Runway {
 
         Ok(Runway {
             designator: rwy.runway_id.designator()?.to_string(),
-            bearing: rwy.rwy_brg.into(),
+            bearing: match (rwy.rwy_brg, rwy.threshould_source) {
+                // 5.58 states a true bearing by the source
+                (fields::RwyBrg::MagneticNorth(deg), Some(fields::Source::BearingInTrue)) => {
+                    Angle::t(deg)
+                }
+                (rwy_brg, _) => rwy_brg.into(),
+            },
             length,
             tora: None,
             toda: None,
@@ -57,7 +63,7 @@ impl<'a> TryFrom<records::Runway<'a>> for Runway {
                 .transpose()?
                 .map(|ft| Length::ft(f32::from(ft))),
             surface: None,
-            slope: rwy.rwy_grad.map(|grad| grad.as_decimal()).transpose()?,
+            slope: rwy.rwy_grad.map(|grad| grad.as_decimal()),
             // FIXME: Use proper elevation!
             elev: VerticalDistance::Gnd,
         })
@@ -94,11 +100,28 @@ mod tests {
 
     #[test]
     fn converts_displaced_threshold_of_runway() {
-        let record = records::Runway::try_from(KJFK_RWY_04L).expect("runway should parse");
+        let record = records::Runway::try_from(records::RawRecord::v18(KJFK_RWY_04L))
+            .expect("runway should parse");
         let rwy = Runway::try_from(record).expect("runway should convert");
 
         assert_eq!(rwy.displaced_threshold, Some(Length::ft(460.0)));
         assert_eq!(rwy.lda, None);
         assert_eq!(rwy.lda_or_length(), Length::ft(12079.0 - 460.0));
+    }
+
+    #[test]
+    fn converts_true_bearing_by_source() {
+        let mut data = KJFK_RWY_04L.to_vec();
+        data[31] = b'T';
+
+        let bearing = |raw: records::RawRecord| {
+            let record = records::Runway::try_from(raw).expect("runway should parse");
+            Runway::try_from(record)
+                .expect("runway should convert")
+                .bearing
+        };
+
+        assert_eq!(bearing(records::RawRecord::v23(&data)), Angle::t(44.0));
+        assert_eq!(bearing(records::RawRecord::v18(&data)), Angle::m(44.0));
     }
 }

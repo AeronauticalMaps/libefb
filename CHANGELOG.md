@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it occurred; the navigation data and the database keep the full
   error
 - Read AIRAC cycle from navigation data metadata
+- `NavigationData::try_from_arinc424` takes the `A424Version` of the data
+- The source format states the version of ARINC 424:
+  `SourceFormat::A424(A424Version)`
 
 ### Removed
 
@@ -41,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The ICAO Code of ARINC 424 is no longer taken as location indicator
+- Read runways with a gradient from ARINC 424-17 and 424-18
+- Read true runway bearings from ARINC 424-23
 
 ## [0.8.0] - 2026-11-13
 

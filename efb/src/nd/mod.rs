@@ -58,16 +58,17 @@ pub use navaid::NavAid;
 pub use runway::*;
 pub use waypoint::*;
 
+pub use arinc424::Version as A424Version;
+
 pub(crate) use builder::NavigationDataBuilder;
 pub(crate) use index::{AirspaceIndex, NavAidIndex};
 
 /// The file format from which navigation data was parsed.
-#[repr(C)]
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum SourceFormat {
-    /// ARINC 424 navigation data.
-    A424,
+    /// ARINC 424 navigation data of the version.
+    A424(A424Version),
     /// OpenAir airspace format.
     OpenAir,
     /// AIXM 5.x navigation data.
@@ -77,7 +78,9 @@ pub enum SourceFormat {
 impl fmt::Display for SourceFormat {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SourceFormat::A424 => write!(f, "ARINC 424"),
+            SourceFormat::A424(A424Version::V17) => write!(f, "ARINC 424-17"),
+            SourceFormat::A424(A424Version::V18) => write!(f, "ARINC 424-18"),
+            SourceFormat::A424(A424Version::V23) => write!(f, "ARINC 424-23"),
             SourceFormat::OpenAir => write!(f, "OpenAir"),
             SourceFormat::Aixm => write!(f, "AIXM"),
         }
@@ -575,7 +578,8 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
 "#;
 
     fn navigation_data() -> NavigationData {
-        NavigationData::try_from_arinc424(RECORDS).expect("ARINC records should parse")
+        NavigationData::try_from_arinc424(RECORDS, A424Version::V23)
+            .expect("ARINC records should parse")
     }
 
     const HEADER: &str = "HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A";
@@ -585,7 +589,7 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
     #[test]
     fn takes_cycle_from_header() {
         let records = [HEADER, EDDH, EDDB].join("\n");
-        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+        let nd = NavigationData::try_from_arinc424(records.as_bytes(), A424Version::V18)
             .expect("ARINC records should parse");
 
         assert!(nd.errors().is_empty());
@@ -594,7 +598,7 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
 
     #[test]
     fn takes_supplier_name_from_header() {
-        let nd = NavigationData::try_from_arinc424(HEADER.as_bytes())
+        let nd = NavigationData::try_from_arinc424(HEADER.as_bytes(), A424Version::V18)
             .expect("ARINC records should parse");
 
         assert_eq!(
@@ -609,7 +613,7 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
     #[test]
     fn takes_latest_cycle_of_records_without_header() {
         let records = [EDDB, EDDH].join("\n");
-        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+        let nd = NavigationData::try_from_arinc424(records.as_bytes(), A424Version::V23)
             .expect("ARINC records should parse");
 
         assert_eq!(nd.cycle(), Some(&AiracCycle::new(24, 9)));
@@ -621,7 +625,7 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
         let blank_header = format!("{:<132}", "HDR03");
         let header_5 = "HDR05                                 REPORT DATA ERRORS TO FAA                 TEL 800 638 8972                                    ";
         let records = [HEADER, header_2, &blank_header, header_5, EDDH].join("\n");
-        let nd = NavigationData::try_from_arinc424(records.as_bytes())
+        let nd = NavigationData::try_from_arinc424(records.as_bytes(), A424Version::V18)
             .expect("ARINC records should parse");
 
         assert!(nd.errors().is_empty());
@@ -730,7 +734,7 @@ SEURUCEDKED54A      00140     GEN53060400E008583000                             
     #[test]
     fn filter_across_partitions() {
         let mut nd = navigation_data();
-        let partition = NavigationData::try_from_arinc424(b"SEURP EDDSEDA        0        N N48412356E009131907E002001276                   P    MWGE    STUTTGART                     295502603").expect("ARINC record should parse");
+        let partition = NavigationData::try_from_arinc424(b"SEURP EDDSEDA        0        N N48412356E009131907E002001276                   P    MWGE    STUTTGART                     295502603", A424Version::V23).expect("ARINC record should parse");
         nd.append(partition);
 
         let results: Vec<_> = nd.filter("EDD").collect();

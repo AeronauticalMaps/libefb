@@ -32,6 +32,20 @@ typedef enum {
   Seconds,
 } EfbDurationUnit;
 
+/// The file format from which navigation data was parsed.
+typedef enum {
+  /// ARINC 424-17 navigation data.
+  A424_17,
+  /// ARINC 424-18 navigation data.
+  A424_18,
+  /// ARINC 424-23 navigation data.
+  A424_23,
+  /// OpenAir airspace format.
+  OpenAir,
+  /// AIXM 5.x navigation data.
+  Aixm,
+} EfbSourceFormat;
+
 /// Type of fuel used by an aircraft.
 ///
 /// Represents different fuel types that can be used in aircraft. Each fuel type
@@ -62,16 +76,6 @@ typedef enum {
   Kilograms,
   Pounds,
 } EfbMassUnit;
-
-/// The file format from which navigation data was parsed.
-typedef enum {
-  /// ARINC 424 navigation data.
-  A424,
-  /// OpenAir airspace format.
-  OpenAir,
-  /// AIXM 5.x navigation data.
-  Aixm,
-} EfbSourceFormat;
 
 /// Speed unit with _m/s_ as SI unit.
 typedef enum {

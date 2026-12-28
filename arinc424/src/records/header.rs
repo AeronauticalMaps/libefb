@@ -73,6 +73,7 @@ pub struct AdditionalHeader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::RawRecord;
 
     const HEADER_1: &'static [u8] = b"HDR01FAACIFP18      001P013203971602513  04-DEC-202519:32:42  U.S.A. DOT FAA                                                F05D470A";
     const HEADER_2: &'static [u8] = b"HDR02                                 FEDERAL AVIATION ADMINISTRATION                                                               ";
@@ -80,7 +81,7 @@ mod tests {
 
     #[test]
     fn header_record_1() {
-        let hdr = Header1::try_from(HEADER_1).expect("header should parse");
+        let hdr = Header1::try_from(RawRecord::v18(HEADER_1)).expect("header should parse");
 
         assert_eq!(hdr.header_number.as_u8(), Ok(1));
         assert_eq!(hdr.file_name.as_str(), "FAACIFP18");
@@ -100,7 +101,7 @@ mod tests {
 
     #[test]
     fn header_record_2() {
-        let hdr = Header2::try_from(HEADER_2).expect("header should parse");
+        let hdr = Header2::try_from(RawRecord::v18(HEADER_2)).expect("header should parse");
 
         assert_eq!(hdr.header_number.as_u8(), Ok(2));
         assert_eq!(hdr.effective_date, None);
@@ -118,7 +119,8 @@ mod tests {
 
     #[test]
     fn additional_header_record() {
-        let hdr = AdditionalHeader::try_from(HEADER_5).expect("header should parse");
+        let hdr =
+            AdditionalHeader::try_from(RawRecord::v18(HEADER_5)).expect("header should parse");
 
         assert_eq!(hdr.header_number.as_u8(), Ok(5));
         assert_eq!(

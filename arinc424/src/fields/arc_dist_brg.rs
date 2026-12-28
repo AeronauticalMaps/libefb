@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, FixedField, Numeric};
+use crate::{Error, FixedField, Numeric, Version};
 
 /// 5.119 Arc Distance (ARC DIST)
 pub struct ArcDistance<'a>(Numeric<'a, 4>);
@@ -27,8 +27,8 @@ impl<'a> ArcDistance<'a> {
 impl<'a> FixedField<'a> for ArcDistance<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
-        Ok(Self(Numeric::from_bytes(bytes, start)?))
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error> {
+        Ok(Self(Numeric::from_bytes(bytes, start, version)?))
     }
 }
 
@@ -44,7 +44,7 @@ impl<'a> ArcBearing<'a> {
 impl<'a> FixedField<'a> for ArcBearing<'a> {
     const LENGTH: usize = 4;
 
-    fn from_bytes(bytes: &'a [u8], start: usize) -> Result<Self, Error> {
-        Ok(Self(Numeric::from_bytes(bytes, start)?))
+    fn from_bytes(bytes: &'a [u8], start: usize, version: Version) -> Result<Self, Error> {
+        Ok(Self(Numeric::from_bytes(bytes, start, version)?))
     }
 }

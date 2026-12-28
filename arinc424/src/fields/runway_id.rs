@@ -45,23 +45,26 @@ impl<'a> RunwayId<'a> {
 
 #[cfg(test)]
 mod tests {
-    use crate::FixedField;
+    use crate::{FixedField, Version};
 
     use super::*;
 
     #[test]
     #[should_panic(expected = "InvalidVariant")]
     fn fail_on_invalid_designator() {
-        let rwy = RunwayId::from_bytes(b"RW39L".as_slice(), 0).expect("runway should parse");
+        let rwy = RunwayId::from_bytes(b"RW39L".as_slice(), 0, Version::V23)
+            .expect("runway should parse");
         rwy.designator().unwrap();
     }
 
     #[test]
     fn parses_designator_range() {
-        let rwy = RunwayId::from_bytes(b"RW36L".as_slice(), 0).expect("runway should parse");
+        let rwy = RunwayId::from_bytes(b"RW36L".as_slice(), 0, Version::V23)
+            .expect("runway should parse");
         assert_eq!(rwy.designator(), Ok("36L"));
 
-        let rwy = RunwayId::from_bytes(b"RW29R".as_slice(), 0).expect("runway should parse");
+        let rwy = RunwayId::from_bytes(b"RW29R".as_slice(), 0, Version::V23)
+            .expect("runway should parse");
         assert_eq!(rwy.designator(), Ok("29R"));
     }
 }

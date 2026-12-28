@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{Error, ErrorKind, FixedField};
+use crate::{Error, ErrorKind, FixedField, Version};
 
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
 pub enum MagVar {
@@ -28,7 +28,7 @@ pub enum MagVar {
 impl FixedField<'_> for MagVar {
     const LENGTH: usize = 5;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
         let code = bytes[0];
         let deg = || -> Result<f32, Error> {
             Ok(parse_numeric!(
@@ -59,13 +59,13 @@ mod tests {
 
     #[test]
     fn parses_mag_var() {
-        let mag_var = MagVar::from_bytes(b"E0140", 0);
+        let mag_var = MagVar::from_bytes(b"E0140", 0, Version::V23);
         assert_eq!(mag_var, Ok(MagVar::East(14.0)));
 
-        let mag_var = MagVar::from_bytes(b"W0410", 0);
+        let mag_var = MagVar::from_bytes(b"W0410", 0, Version::V23);
         assert_eq!(mag_var, Ok(MagVar::West(41.0)));
 
-        let mag_var = MagVar::from_bytes(b"T0000", 0);
+        let mag_var = MagVar::from_bytes(b"T0000", 0, Version::V23);
         assert_eq!(mag_var, Ok(MagVar::OrientedToTrueNorth));
     }
 }
