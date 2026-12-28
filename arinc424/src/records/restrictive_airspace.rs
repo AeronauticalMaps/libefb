@@ -32,7 +32,8 @@ pub struct RestrictiveAirspace<'a> {
     pub level: Option<Level>,
     pub time_cd: Option<TimeCode>,
     pub notam: NOTAM,
-    pub uav: UAV,
+    #[arinc424(since = V23)]
+    pub uav: Option<UAV>,
     #[arinc424(skip(1))]
     pub bdry_via: BoundaryVia,
     pub latitude: Option<Latitude<'a>>,
@@ -80,7 +81,7 @@ mod tests {
         assert_eq!(arsp.level, Some(Level::LowLevelAirwaysAltitudes));
         assert_eq!(arsp.time_cd, None);
         assert_eq!(bool::from(arsp.notam), false);
-        assert_eq!(bool::from(arsp.uav), false);
+        assert_eq!(arsp.uav, None);
         assert_eq!(arsp.bdry_via.path, BoundaryPath::RhumbLine);
         assert!(!arsp.bdry_via.return_to_origin);
         assert_eq!(

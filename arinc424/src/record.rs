@@ -134,6 +134,27 @@ impl<'a> Fields<'a> {
         Ok(field)
     }
 
+    /// Reads the next field if the record's version defines it.
+    ///
+    /// Returns `None` for a version before `since` and skips the field's
+    /// columns without checking them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if parsing the field fails.
+    #[inline]
+    pub fn next_since<F>(&mut self, since: Version) -> Result<Option<F>, Error>
+    where
+        F: FixedField<'a>,
+    {
+        if self.version < since {
+            self.skip(F::LENGTH);
+            Ok(None)
+        } else {
+            self.next()
+        }
+    }
+
     /// Skips `n` bytes, advancing the position without parsing.
     #[inline]
     pub fn skip(&mut self, n: usize) -> &mut Self {
@@ -141,19 +162,10 @@ impl<'a> Fields<'a> {
         self
     }
 
-    /// Jumps to the position and get the field.
-    ///
-    /// The next field will be the one following this field's position.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if parsing the field fails.
+    /// Jumps to the position, which is the column counted from 1.
     #[inline]
-    pub fn get<F>(&mut self, position: usize) -> Result<F, Error>
-    where
-        F: FixedField<'a>,
-    {
+    pub fn seek(&mut self, position: usize) -> &mut Self {
         self.index = position - 1;
-        self.next()
+        self
     }
 }

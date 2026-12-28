@@ -25,11 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version, instead of the bytes only
 - The runway gradient is decoded when the runway is parsed, so
   `RwyGrad::as_decimal` can't fail anymore
+- The UAV field of an airspace is optional and `None` before ARINC 424-23
 
 ### Fixed
 
 - Read the first data record after a header record
 - Read the five characters long runway gradient of ARINC 424-17 and 424-18
+- Ignore the column of the UAV field before ARINC 424-23
 
 ## [0.4.1] - 2026-11-13
 

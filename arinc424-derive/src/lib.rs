@@ -31,6 +31,8 @@
 //!     pub latitude: Latitude<'a>,
 //!     #[arinc424(field = 86)]  // Jump to absolute column 86
 //!     pub datum: Datum,
+//!     #[arinc424(since = V23)]  // Read only from ARINC 424-23 on, else `None`
+//!     pub vfr_checkpoint: Option<VfrCheckpoint>,
 //! }
 //! ```
 
@@ -84,6 +86,18 @@ fn parse_field_attributes(field: &syn::Field) -> Option<FieldAttribute> {
     None
 }
 
+fn parse_since_attribute(field: &syn::Field) -> Option<Expr> {
+    field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("arinc424"))
+        .find_map(|attr| match attr.parse_args::<Meta>() {
+            // Handle #[arinc424(since = V23)]
+            Ok(Meta::NameValue(nv)) if nv.path.is_ident("since") => Some(nv.value),
+            _ => None,
+        })
+}
+
 /// Derive macro for implementing the `Record` trait.
 ///
 /// Generates both the `Record` trait implementation and `TryFrom<RawRecord>` implementation.
@@ -116,25 +130,19 @@ pub fn derive_record(input: TokenStream) -> TokenStream {
         let field_name = field.ident.as_ref().unwrap();
 
         // Parse attributes
-        let parse_expr = match parse_field_attributes(field) {
-            Some(FieldAttribute::Position(pos)) => {
-                quote! {
-                    #field_name: fields.get(#pos)?
-                }
-            }
-            Some(FieldAttribute::Skip(n)) => {
-                quote! {
-                    #field_name: fields.skip(#n).next()?
-                }
-            }
-            None => {
-                quote! {
-                    #field_name: fields.next()?
-                }
-            }
+        let fields_at_position = match parse_field_attributes(field) {
+            Some(FieldAttribute::Position(pos)) => quote! { fields.seek(#pos) },
+            Some(FieldAttribute::Skip(n)) => quote! { fields.skip(#n) },
+            None => quote! { fields },
+        };
+        let next_field = match parse_since_attribute(field) {
+            Some(version) => quote! { next_since(crate::Version::#version) },
+            None => quote! { next() },
         };
 
-        field_parsers.push(parse_expr);
+        field_parsers.push(quote! {
+            #field_name: #fields_at_position.#next_field?
+        });
     }
 
     let expanded = quote! {
