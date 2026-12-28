@@ -31,15 +31,15 @@ pub enum ArspType {
 impl FixedField<'_> for ArspType {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, version: Version) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::ClassC),
             b'C' => Ok(Self::ControlArea),
             b'M' => Ok(Self::TerminalControlArea),
             b'R' => Ok(Self::RadarZone),
             b'T' => Ok(Self::ClassB),
-            b'U' => Ok(Self::RadioMandatoryZone),
-            b'V' => Ok(Self::TransponderMandatoryZone),
+            b'U' if version >= Version::V23 => Ok(Self::RadioMandatoryZone),
+            b'V' if version >= Version::V23 => Ok(Self::TransponderMandatoryZone),
             b'Z' => Ok(Self::ControlZone),
 
             // NOTE: The following type is only for EuroNav 7 compatibility and
@@ -49,9 +49,29 @@ impl FixedField<'_> for ArspType {
             byte => Err(ErrorKind::InvalidCharacter {
                 field: "Controlled Airspace Type".into(),
                 byte,
-                expected: "ARSP TYPE according to ARINC 424-23 5.213".into(),
+                expected: "ARSP TYPE according to ARINC 424 5.213".into(),
             }
             .at(start..start + Self::LENGTH)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_mandatory_zones_since_v23() {
+        assert_eq!(
+            ArspType::from_bytes(b"U", 0, Version::V23),
+            Ok(ArspType::RadioMandatoryZone)
+        );
+        assert_eq!(
+            ArspType::from_bytes(b"V", 0, Version::V23),
+            Ok(ArspType::TransponderMandatoryZone)
+        );
+
+        assert!(ArspType::from_bytes(b"U", 0, Version::V18).is_err());
+        assert!(ArspType::from_bytes(b"V", 0, Version::V18).is_err());
     }
 }
