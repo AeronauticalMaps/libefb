@@ -35,7 +35,7 @@ pub struct Runway<'a> {
     pub threshould_source: Option<Source>,
     pub threshould_latitude: Latitude<'a>,
     pub threshould_longitude: Longitude<'a>,
-    pub rwy_grad: Option<RwyGrad<'a>>,
+    pub rwy_grad: Option<RwyGrad>,
     /// 5.69 Displaced Threshold Distance (DSPLCD THR) in feet.
     #[arinc424(field = 72)]
     pub dsplcd_thr: Option<Numeric<'a, 4>>,

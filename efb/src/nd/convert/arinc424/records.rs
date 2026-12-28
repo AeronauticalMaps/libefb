@@ -57,7 +57,7 @@ impl<'a> TryFrom<records::Runway<'a>> for Runway {
                 .transpose()?
                 .map(|ft| Length::ft(f32::from(ft))),
             surface: None,
-            slope: rwy.rwy_grad.map(|grad| grad.as_decimal()).transpose()?,
+            slope: rwy.rwy_grad.map(|grad| grad.as_decimal()),
             // FIXME: Use proper elevation!
             elev: VerticalDistance::Gnd,
         })
