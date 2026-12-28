@@ -19,8 +19,8 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, 
 
 use crate::core::MagneticVariation;
 use crate::nd::{
-    AiracCycle, AirspaceActivity, AirspaceClassification, AirspaceType, LocationIndicator, Region,
-    RunwaySurface, SourceFormat, TerritoryLetters, WaypointUsage,
+    A424Version, AiracCycle, AirspaceActivity, AirspaceClassification, AirspaceType,
+    LocationIndicator, Region, RunwaySurface, SourceFormat, TerritoryLetters, WaypointUsage,
 };
 
 impl ToSql for AirspaceType {
@@ -264,7 +264,9 @@ impl FromSql for RunwaySurface {
 impl ToSql for SourceFormat {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
         Ok(ToSqlOutput::Borrowed(ValueRef::Text(match self {
-            Self::A424 => b"a424",
+            Self::A424(A424Version::V17) => b"a424-17",
+            Self::A424(A424Version::V18) => b"a424-18",
+            Self::A424(A424Version::V23) => b"a424-23",
             Self::OpenAir => b"openair",
             Self::Aixm => b"aixm",
         })))
@@ -274,7 +276,10 @@ impl ToSql for SourceFormat {
 impl FromSql for SourceFormat {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         match value.as_str()? {
-            "a424" => Ok(Self::A424),
+            "a424-17" => Ok(Self::A424(A424Version::V17)),
+            "a424-18" => Ok(Self::A424(A424Version::V18)),
+            // a format without version is stored data that was read as 424-23
+            "a424-23" | "a424" => Ok(Self::A424(A424Version::V23)),
             "openair" => Ok(Self::OpenAir),
             "aixm" => Ok(Self::Aixm),
             other => Err(FromSqlError::Other(

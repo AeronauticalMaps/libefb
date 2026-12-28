@@ -70,7 +70,7 @@ impl FMS {
     /// # use efb::prelude::*;
     /// #
     /// # fn modify_nd(fms: &mut FMS, records: &[u8]) -> Result<(), Error> {
-    /// let new_nd = NavigationData::try_from_arinc424(records)?;
+    /// let new_nd = NavigationData::try_from_arinc424(records, A424Version::V23)?;
     /// fms.modify_nd(|nd| nd.append(new_nd))?;
     /// # Ok(())
     /// # }

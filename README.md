@@ -33,7 +33,7 @@ fn main() -> Result<(), Error> {
     let records = read_to_string(Path::new("arinc_ed.pc")).unwrap_or_default();
 
     // Read the German navigation data from the ARINC 424 record
-    let ed = NavigationData::try_from_arinc424(&records)?;
+    let ed = NavigationData::try_from_arinc424(&records, A424Version::V23)?;
     fms.modify_nd(|nd| nd.append(ed))?;
 
     // Decode a route from EDDH to EDHF with winds at 20 kt from 290° and

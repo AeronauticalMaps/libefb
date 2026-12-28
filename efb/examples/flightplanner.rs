@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright 2024 Joe Pearson
+// Copyright 2024, 2026 Joe Pearson
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -144,7 +144,7 @@ fn main() -> Result<()> {
     let mut fms = FMS::new();
 
     // read the ARINC database
-    let ed_nd = NavigationData::try_from_arinc424(ARINC_424_RECORDS)?;
+    let ed_nd = NavigationData::try_from_arinc424(ARINC_424_RECORDS, A424Version::V23)?;
 
     fms.modify_nd(|nd| nd.append(ed_nd))?;
 

@@ -523,7 +523,7 @@ SEURPCEDAHED W     ED0    V     N53505381E013552347                             
     impl TestData {
         fn new() -> Self {
             Self {
-                nd: NavigationData::try_from_arinc424(ARINC_424_RECORDS)
+                nd: NavigationData::try_from_arinc424(ARINC_424_RECORDS, A424Version::V23)
                     .expect("records should be valid"),
             }
         }

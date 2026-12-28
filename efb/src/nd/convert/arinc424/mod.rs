@@ -35,8 +35,9 @@ fn add_remark(builder: &mut NavigationDataBuilder, text: &str) {
 }
 
 impl NavigationData {
-    /// Creates navigation data from an ARINC 424 string.
-    pub fn try_from_arinc424(data: &[u8]) -> Result<Self, Error> {
+    /// Creates navigation data from an ARINC 424 string that is written in the
+    /// `version`.
+    pub fn try_from_arinc424(data: &[u8], version: A424Version) -> Result<Self, Error> {
         info!(
             "loading navigation data from ARINC 424 ({} bytes)",
             data.len()
@@ -48,7 +49,7 @@ impl NavigationData {
         let mut contact: Option<Contact> = None;
         let mut counts = (0u32, 0u32, 0u32, 0u32);
 
-        for (kind, raw) in arinc424::records::Records::new(data, arinc424::Version::V23) {
+        for (kind, raw) in arinc424::records::Records::new(data, version) {
             if let Err(e) = || -> Result<(), arinc424::Error> {
                 match kind {
                     arinc424::records::RecordKind::Header => match &raw.bytes()[3..5] {
@@ -158,7 +159,7 @@ impl NavigationData {
 
         let nd = builder
             .with_source(data)
-            .with_format(SourceFormat::A424)
+            .with_format(SourceFormat::A424(version))
             .with_cycle(cycle)
             .with_contact(contact)
             .build();
@@ -177,5 +178,32 @@ impl NavigationData {
         }
 
         Ok(nd)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_runway_gradient_of_a424_18() {
+        // the runway has the gradient +0450 of the example in 5.212
+        const RECORDS: &[u8] = br#"
+SUSAP KJFKK6AJFK     0     145YHN40382374W073464329W013000013         1800018000C    MNAR    JOHN F KENNEDY INTL           300671912
+SUSAP KJFKK6GRW04L   0120790440 N40372318W073470505+0450    -0028300012046057200IIHIQ1                                     305541709
+"#;
+
+        let nd = NavigationData::try_from_arinc424(RECORDS, A424Version::V18)
+            .expect("records should be valid");
+
+        assert!(nd.errors().is_empty());
+        assert_eq!(
+            nd.source_format(),
+            Some(SourceFormat::A424(A424Version::V18))
+        );
+        match nd.find("KJFK") {
+            Some(NavAid::Airport(arpt)) => assert_eq!(arpt.runways[0].slope, Some(0.45)),
+            _ => panic!("KJFK should be found"),
+        }
     }
 }
