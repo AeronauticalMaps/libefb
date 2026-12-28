@@ -50,6 +50,7 @@ cargo doc --open
 | `aixm/`            | AIXM 5 streaming parser (in progress)              |
 | `bindings/`        | C, Python, WASM and Swift bindings                 |
 | `handbook/`        | mdBook user handbook, e.g. the route prompt syntax |
+| `tools/`           | Scripts for maintainers, e.g. to prepare a release |
 
 ## Design and Code Conventions
 
@@ -138,6 +139,24 @@ benchmark numbers for performance work, and related issues.
 
 Address review feedback promptly, rebase on `main` when conflicts
 arise, and squash or clean up commits if asked.
+
+## Releasing
+
+`tools/release.py` prepares the release of one package:
+
+```sh
+tools/release.py aixm 0.2.0
+```
+
+It sets the version in the `Cargo.toml` files, dates the
+`[unreleased]` section of the changelog, commits, runs
+`cargo publish --dry-run` and tags the commit. Pushing and publishing
+stay manual.
+
+`arinc424-derive` is always released as one with `arinc424`, under the
+same version. The dry-run resolves dependencies from crates.io, so
+publish `arinc424` and `aixm` before you release an `efb` that needs
+them.
 
 ## Questions?
 
