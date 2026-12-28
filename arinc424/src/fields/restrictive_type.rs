@@ -34,14 +34,14 @@ pub enum RestrictiveType {
 impl FixedField<'_> for RestrictiveType {
     const LENGTH: usize = 1;
 
-    fn from_bytes(bytes: &'_ [u8], start: usize, _version: Version) -> Result<Self, Error> {
+    fn from_bytes(bytes: &'_ [u8], start: usize, version: Version) -> Result<Self, Error> {
         match bytes[0] {
             b'A' => Ok(Self::Alert),
             b'C' => Ok(Self::Caution),
             b'D' => Ok(Self::Danger),
-            b'L' => Ok(Self::LongTermTFR),
+            b'L' if version >= Version::V23 => Ok(Self::LongTermTFR),
             b'M' => Ok(Self::MOA),
-            b'N' => Ok(Self::NationalSecurityArea),
+            b'N' if version > Version::V17 => Ok(Self::NationalSecurityArea),
             b'P' => Ok(Self::Prohibited),
             b'R' => Ok(Self::Restricted),
             b'T' => Ok(Self::Training),
@@ -55,9 +55,29 @@ impl FixedField<'_> for RestrictiveType {
             byte => Err(ErrorKind::InvalidCharacter {
                 field: "Restrictive Airspace Type".into(),
                 byte,
-                expected: "RESTRICTIVE TYPE according to ARINC 424-23 5.128".into(),
+                expected: "RESTRICTIVE TYPE according to ARINC 424 5.128".into(),
             }
             .at(start..start + Self::LENGTH)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_types_by_version() {
+        assert_eq!(
+            RestrictiveType::from_bytes(b"L", 0, Version::V23),
+            Ok(RestrictiveType::LongTermTFR)
+        );
+        assert!(RestrictiveType::from_bytes(b"L", 0, Version::V18).is_err());
+
+        assert_eq!(
+            RestrictiveType::from_bytes(b"N", 0, Version::V18),
+            Ok(RestrictiveType::NationalSecurityArea)
+        );
+        assert!(RestrictiveType::from_bytes(b"N", 0, Version::V17).is_err());
     }
 }

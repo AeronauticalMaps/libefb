@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ignore the columns of the UAV field and the threshold source before ARINC
   424-23
 - Accept `T` as source only since ARINC 424-23
+- Accept the restrictive airspace type `L` only since ARINC 424-23 and `N`
+  only after 424-17
 
 ## [0.4.1] - 2026-11-13
 
