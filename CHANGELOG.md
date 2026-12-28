@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The ICAO Code of ARINC 424 is no longer taken as location indicator
 - Read runways with a gradient from ARINC 424-17 and 424-18
+- Read true runway bearings from ARINC 424-23
 
 ## [0.8.0] - 2026-11-13
 
